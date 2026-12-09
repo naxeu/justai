@@ -76,6 +76,19 @@ BIOMETRIC_INSUFFICIENT: frozenset[str] = frozenset(
 )
 
 
+# A recognised face/voice at a guest endpoint (e.g. an outdoor intercom unit) personalises the conversation but
+# never raises it to these: someone standing outside must not operate doors, automations or generated tools.
+GUEST_ENDPOINT_NEVER_RAISED: frozenset[str] = frozenset(
+    {
+        Permission.DEVICES_CONTROL,
+        Permission.AUTOMATION_MANAGE,
+        Permission.TOOLS_DEVELOP,
+        Permission.BIOMETRIC_ENROLL,
+        Permission.CAMERA_PTZ,
+    }
+)
+
+
 def permissions_for(role: str) -> frozenset[str]:
     try:
         return ROLE_PERMISSIONS[Role(role)]
@@ -91,5 +104,8 @@ def conversation_permissions(endpoint_role: str, person_role: str | None) -> fro
     """
     base = permissions_for(endpoint_role)
     if person_role:
-        base = base | (permissions_for(person_role) & _RESIDENT)
+        raised = permissions_for(person_role) & _RESIDENT
+        if endpoint_role == Role.GUEST:
+            raised = raised - GUEST_ENDPOINT_NEVER_RAISED
+        base = base | raised
     return frozenset(base - BIOMETRIC_INSUFFICIENT)

@@ -408,6 +408,22 @@ class AutomationEngine:
                     return e.id
         return candidates[0].id
 
+    async def _session_person(self, endpoint_id: str, event: Event | None, auto: Automation) -> str | None:
+        """Person a proactive session runs as.
+
+        A person named by the event (e.g. recognised by the camera) always counts. The automation
+        owner's identity, with their rights and memories, is only lent to endpoints for residents:
+        at a guest endpoint (e.g. an outdoor intercom unit) a visitor must not talk as the owner.
+        """
+        named = event.payload.get("person_id") if event else None
+        if named:
+            return str(named)
+        try:
+            endpoint = await self.c.endpoints.get(endpoint_id)
+        except NotFound:
+            return None
+        return None if endpoint.config.conversation.default_role == "guest" else auto.owner_person_id
+
     async def _converse(self, endpoint_id: str, instruction: str, person_id: str | None,
                         listen: bool) -> None:
         session = await self.c.conversations.start(endpoint_id, trigger="automation",
@@ -425,7 +441,7 @@ class AutomationEngine:
             endpoint_id = await self._endpoint_for_room(room_id, event)
             if endpoint_id is None:
                 raise ValueError("no interaction endpoint with a speaker in the target room")
-            person_id = (event.payload.get("person_id") if event else None) or auto.owner_person_id
+            person_id = await self._session_person(endpoint_id, event, auto)
             await self._converse(endpoint_id, action.instruction, person_id, action.start_conversation)
             note(f"Assistant activated in {room_id}")
         elif isinstance(action, Speak):
@@ -433,7 +449,7 @@ class AutomationEngine:
             endpoint_id = await self._endpoint_for_room(room_id, event) if room_id else None
             if action.start_conversation and endpoint_id is not None:
                 # Same voice as in conversations, and the person can answer right away.
-                person_id = (event.payload.get("person_id") if event else None) or auto.owner_person_id
+                person_id = await self._session_person(endpoint_id, event, auto)
                 await self._converse(endpoint_id, SAY_EXACTLY.format(text=action.text), person_id, True)
                 note(f"Spoken (conversation) in {room_id}: {action.text[:60]}")
             else:
