@@ -309,7 +309,10 @@ class AudioEngine:
             return
         caps = runtime.capabilities
         media = handle.media()
-        if Capability.AUDIO_INPUT in caps:
+        if Capability.AUDIO_INPUT in caps and runtime.low_power:
+            # A permanent microphone stream would keep a battery camera awake around the clock.
+            log.info("device sleeps when idle: microphone not opened", device=device_id)
+        elif Capability.AUDIO_INPUT in caps:
             custom = handle.audio_source()
             if custom is not None:
                 source: Any = DeviceMicSource(custom)

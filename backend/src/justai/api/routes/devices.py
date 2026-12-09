@@ -136,6 +136,7 @@ async def live(device_id: str, p: User, c: C) -> StreamingResponse:
     stream = rt.sub_stream or rt.stream
     if not stream:
         raise Unavailable("device has no video stream")
+    await c.devices.wake(rt)  # a battery camera sleeps until something asks for it
     client = httpx.AsyncClient(base_url=c.settings.go2rtc_url, timeout=None)
     req = client.build_request("GET", "/api/stream.mp4", params={"src": stream, "video": "h264"})
     upstream = await client.send(req, stream=True)

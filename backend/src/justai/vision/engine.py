@@ -179,7 +179,12 @@ class VisionEngine:
                 cfg.faces = False
         state = CameraState(device_id, runtime.name, runtime.room_id, cfg)
         self.cameras[device_id] = state
-        if cfg.enabled:
+        if cfg.enabled and runtime.low_power:
+            # A permanent stream would keep a battery camera awake around the clock. It is analysed
+            # on demand only (analyze_device on a fresh snapshot); watches and tracking need a
+            # continuous stream and do not work for it.
+            log.info("camera sleeps when idle: no continuous analysis", device=device_id)
+        elif cfg.enabled:
             self.supervisor.start(f"vision:{device_id}", lambda: self._run(state), max_backoff_s=60)
 
     async def set_config(self, device_id: str, cfg: CameraVisionConfig) -> None:

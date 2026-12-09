@@ -2,8 +2,14 @@
 
 Media: go2rtc ``tapo://`` (video, audio in, two-way audio backchannel) or RTSP.
 Control: pytapo (needs the Tapo cloud account password) or ONVIF (needs the
-"camera account" configured in the Tapo app; port 2020). Battery models such as
-the C410 are untested: RTSP/ONVIF support is unverified.
+"camera account" configured in the Tapo app; port 2020).
+
+Battery models (C410 and similar) sleep when idle and are unreachable on the LAN meanwhile. A
+connection attempt to the stream port wakes them within about a second for roughly 30 s, so
+anything that connects regularly (health checks, a permanent video or audio stream) keeps the
+camera awake and empties the battery. Such a camera is reported as ``low_power``: the core holds no
+permanent stream for it and wakes it only on demand (see ``wake_host``). Battery models have no
+RTSP/ONVIF; their PIR sensor and detections cannot be heard locally while they sleep.
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ import contextlib
 import hashlib
 import ipaddress
 import socket
+from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
@@ -58,6 +65,30 @@ CONFIG_SCHEMA: dict[str, Any] = {
                             "x-i18n": {"de": {"title": "Kamerakonto Passwort"},
                                        "it": {"title": "Password dell'account della telecamera"}}},
         "stream": {"type": "string", "enum": ["tapo", "rtsp"], "default": "tapo"},
+        "power_mode": {
+            "type": "string", "enum": ["auto", "battery", "mains"], "default": "auto",
+            "title": "Power supply",
+            "description": "Battery cameras sleep when idle. JuStAI then keeps no permanent stream "
+                           "and does not poll the camera (every connection wakes it and drains the "
+                           "battery); it wakes the camera only when something needs it. 'auto' "
+                           "detects a battery camera with the cloud password and wakes it once at "
+                           "start, 'battery' never contacts it at start.",
+            "x-i18n": {
+                "de": {"title": "Stromversorgung",
+                       "description": "Akku-Kameras schlafen im Leerlauf. JuStAI hält dann keinen "
+                                      "Dauerstream und fragt die Kamera nicht ab (jede Verbindung "
+                                      "weckt sie und kostet Akku), sondern weckt sie nur, wenn "
+                                      "etwas von ihr gebraucht wird. 'auto' erkennt eine "
+                                      "Akku-Kamera mit dem Cloud-Passwort und weckt sie beim Start "
+                                      "einmal, 'battery' kontaktiert sie beim Start gar nicht."},
+                "it": {"title": "Alimentazione",
+                       "description": "Le telecamere a batteria dormono quando sono inattive. JuStAI "
+                                      "non mantiene quindi uno stream permanente e non interroga la "
+                                      "telecamera (ogni connessione la sveglia e consuma batteria), "
+                                      "ma la sveglia solo quando serve. 'auto' riconosce una "
+                                      "telecamera a batteria con la password cloud e la sveglia una "
+                                      "volta all'avvio, 'battery' non la contatta all'avvio."}},
+        },
         "horizontal_fov_deg": {"type": "number", "default": 95},
         "vertical_fov_deg": {"type": "number", "default": 54},
     },
@@ -75,6 +106,24 @@ async def port_open(host: str, port: int, timeout: float = 1.5) -> bool:
     with contextlib.suppress(Exception):
         await writer.wait_closed()
     return True
+
+
+async def wake_host(host: str, timeout_s: float = 10.0) -> bool:
+    """Wake a sleeping battery camera and wait until it accepts connections.
+
+    A connection attempt to the stream port wakes the camera within about a second (measured on a
+    C410); it then stays awake for roughly 30 s. The first attempts usually time out while it
+    wakes up, so this retries until ``timeout_s``.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout_s
+    while True:
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return False
+        if await port_open(host, PORT_TAPO_STREAM, timeout=min(2.0, remaining)):
+            return True
+        await asyncio.sleep(0.3)
 
 
 def tapo_source(host: str, config: dict[str, Any], subtype: int) -> str | None:
@@ -163,28 +212,44 @@ class PytapoPtz:
 class TapoPrivacy:
     """Privacy mode through the local Tapo API: lens off, no video or audio."""
 
-    def __init__(self, tapo: Any, lock: asyncio.Lock) -> None:
+    def __init__(self, tapo: Any, lock: asyncio.Lock,
+                 connect: Callable[[], Awaitable[Any]] | None = None) -> None:
+        """``tapo`` is an open session; a battery camera passes ``connect`` instead, which wakes the
+        camera and logs in for each call, so no session is kept (or expires) while it sleeps."""
         self._tapo = tapo
         self._lock = lock
+        self._connect = connect
+
+    async def _call(self, method: str, *args: Any) -> Any:
+        async with self._lock:
+            tapo = self._tapo
+            if tapo is None:
+                if self._connect is None:
+                    raise RuntimeError("no Tapo session")
+                tapo = await self._connect()
+            return await asyncio.to_thread(getattr(tapo, method), *args)
 
     async def get(self) -> bool:
-        async with self._lock:
-            state = await asyncio.to_thread(self._tapo.getPrivacyMode)
+        state = await self._call("getPrivacyMode")
         return str((state or {}).get("enabled", "off")) == "on"
 
     async def set(self, enabled: bool) -> None:
-        async with self._lock:
-            await asyncio.to_thread(self._tapo.setPrivacyMode, enabled)
+        await self._call("setPrivacyMode", enabled)
 
 
 class TapoHandle(BaseDeviceHandle):
     def __init__(self, device_id: str, caps: set[str], media: Go2rtcMedia | None,
-                 ptz: PtzController | None, host: str, privacy: TapoPrivacy | None = None) -> None:
+                 ptz: PtzController | None, host: str, privacy: TapoPrivacy | None = None,
+                 low_power: bool = False) -> None:
         super().__init__(device_id, caps)
         self._media = media
         self._ptz = ptz
         self._privacy = privacy
         self.host = host
+        self.low_power = low_power
+
+    async def wake(self, timeout_s: float = 10.0) -> bool:
+        return await wake_host(self.host, timeout_s)
 
     def privacy(self) -> TapoPrivacy | None:
         return self._privacy
@@ -196,6 +261,10 @@ class TapoHandle(BaseDeviceHandle):
         return self._ptz
 
     async def health(self) -> DeviceHealth:
+        if self.low_power:
+            # A battery camera sleeps and is unreachable most of the time; every connection to
+            # check on it would wake it for ~30 s. Its state is only known when it is used.
+            return DeviceHealth(online=True, detail="sleeps when idle")
         ok = await port_open(self.host, PORT_TAPO_STREAM) or await port_open(self.host, PORT_RTSP)
         return DeviceHealth(online=ok, detail=None if ok else "camera not reachable")
 
@@ -218,15 +287,40 @@ class TapoDriver:
         return await asyncio.to_thread(Tapo, host, "admin", config["cloud_password"],
                                        config["cloud_password"])
 
+    def _probe_battery(self, host: str, config: dict[str, Any]) -> ProbeResult:
+        """Power mode 'battery': describe the camera from the configuration alone. Nothing is sent
+        to it, so it is not woken; what it can do is checked when it is first used."""
+        main, sub = tapo_source(host, config, 0), tapo_source(host, config, 1)
+        if main is None:
+            return ProbeResult(ok=False, error="cloud password (or hash) required")
+        caps = {Capability.VIDEO_INPUT, Capability.CAMERA_SNAPSHOT, Capability.AUDIO_INPUT,
+                Capability.AUDIO_OUTPUT}
+        if config.get("cloud_password"):
+            caps.add(Capability.CAMERA_PRIVACY_MODE)
+        media = Go2rtcMedia(sources=[main], sub_sources=[sub] if sub else [],
+                            backchannel=True, backchannel_codec="pcma")
+        return ProbeResult(ok=True, capabilities=sorted(caps), info=DeviceInfo(manufacturer="TP-Link"),
+                           media=media, low_power=True,
+                           warnings=["battery camera: not contacted until it is needed"])
+
     async def probe(self, config: dict[str, Any]) -> ProbeResult:
         host = str(config["host"]).strip()
-        ports = {p: await port_open(host, p) for p in (PORT_TAPO_STREAM, PORT_RTSP, PORT_ONVIF,
-                                                        PORT_CONTROL)}
+        if config.get("power_mode") == "battery":
+            return self._probe_battery(host, config)
+
+        async def scan() -> dict[int, bool]:
+            return {p: await port_open(host, p) for p in (PORT_TAPO_STREAM, PORT_RTSP, PORT_ONVIF,
+                                                          PORT_CONTROL)}
+
+        ports = await scan()
+        if not any(ports.values()) and await wake_host(host, 6.0):
+            ports = await scan()  # a sleeping battery camera needs a moment after the first attempt
         if not any(ports.values()):
             return ProbeResult(ok=False, error=f"{host} is not reachable")
         warnings: list[str] = []
         info = DeviceInfo(manufacturer="TP-Link")
         caps: set[str] = set()
+        low_power = False
 
         use_rtsp = config.get("stream") == "rtsp"
         if use_rtsp and not ports[PORT_RTSP]:
@@ -275,6 +369,14 @@ class TapoDriver:
                 with contextlib.suppress(Exception):
                     await asyncio.to_thread(tapo.getPrivacyMode)
                     caps.add(Capability.CAMERA_PRIVACY_MODE)
+                if config.get("power_mode") != "mains":
+                    with contextlib.suppress(Exception):
+                        # Only battery models have a battery API (mains models: METHOD_DO_NOT_EXIST).
+                        low_power = bool(await asyncio.to_thread(tapo.getBatteryStatus))
+                    if low_power:
+                        info.extra["battery"] = True
+                        warnings.append("battery camera: kept asleep, woken only when needed "
+                                        "(set the power supply to 'battery' to not wake it at start)")
             except Exception as exc:
                 warnings.append(f"local Tapo API not usable: {type(exc).__name__}: {exc}")
         if Capability.PTZ_PAN not in caps and ports[PORT_ONVIF] and config.get("camera_username"):
@@ -286,7 +388,7 @@ class TapoDriver:
         media = Go2rtcMedia(sources=[main], sub_sources=[sub] if sub else [],
                             backchannel=backchannel, backchannel_codec="pcma")
         return ProbeResult(ok=True, capabilities=sorted(caps), info=info, media=media,
-                           warnings=warnings)
+                           warnings=warnings, low_power=low_power)
 
     async def open(self, device_id: str, config: dict[str, Any], probe: ProbeResult) -> TapoHandle:
         host = str(config["host"]).strip()
@@ -297,6 +399,22 @@ class TapoDriver:
         privacy: TapoPrivacy | None = None
         tapo: Any = None
         lock = asyncio.Lock()  # pytapo is synchronous and not thread-safe: one call at a time
+        if probe.low_power:
+            # Battery camera: no session and no PTZ are opened here (that would wake it). Privacy
+            # mode logs in per call, after waking the camera.
+            caps -= {Capability.PTZ_PAN, Capability.PTZ_TILT, Capability.PTZ_PRESETS}
+            if config.get("cloud_password") and Capability.CAMERA_PRIVACY_MODE in caps:
+                async def connect() -> Any:
+                    await wake_host(host, 10.0)
+                    session = await self._pytapo(host, config)
+                    if session is None:
+                        raise RuntimeError("cloud password required")
+                    return session
+
+                privacy = TapoPrivacy(None, lock, connect)
+            else:
+                caps.discard(Capability.CAMERA_PRIVACY_MODE)
+            return TapoHandle(device_id, caps, probe.media, None, host, privacy, low_power=True)
         if config.get("cloud_password") and (Capability.PTZ_PAN in caps or Capability.CAMERA_PRIVACY_MODE in caps):
             with contextlib.suppress(Exception):
                 tapo = await self._pytapo(host, config)

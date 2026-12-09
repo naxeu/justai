@@ -39,7 +39,7 @@ memory by the core (`PATCH /api/streams`); they never end up in `go2rtc.yaml`
 | Camera | Status | What was verified |
 | --- | --- | --- |
 | **TP-Link Tapo C200** (pan/tilt, mains powered) | ✅ tested on real hardware | video, snapshots, microphone and speaker (two-way audio), wakeword → answer through the camera speaker, echo calibration, pan/tilt, privacy mode |
-| **TP-Link Tapo C410** (battery, no pan/tilt) | ⚪ untested | was mostly asleep and unreachable during testing, so nothing could be verified. RTSP/ONVIF support and the speaker are unchecked; being a battery camera it may sleep between events, which matters for use as a microphone |
+| **TP-Link Tapo C410** (battery, no pan/tilt) | ⚪ partly verified | wake and sleep behaviour measured (see "Battery cameras"); the battery mode is covered by unit tests but not yet observed over days on the camera. Speaker and RTSP/ONVIF are unchecked; a battery camera is not suitable as a permanent microphone |
 | **Other Tapo models** | ⚪ untested | the `tapo` driver should work with models that offer the Tapo stream, but nobody has checked yet |
 | **Other ONVIF / RTSP cameras** (Reolink, Hikvision, Dahua, Amcrest, …) | ⚪ untested | the `onvif` driver is implemented and covered by unit tests, but has not been run against real cameras other than a Tapo. Video and snapshots will most likely work; **speaker (backchannel) and PTZ depend on the model** |
 
@@ -88,6 +88,7 @@ setup. Not sure where to start? Open a
 | `password_hash` | alternatively the hash of the cloud password – enough for the stream incl. talkback, **not** for local control |
 | `camera_username` / `camera_password` | camera account from the Tapo app: RTSP and ONVIF (PTZ via ONVIF port 2020) |
 | `stream` | `tapo` (default, with backchannel) or `rtsp` (without speaker) |
+| `power_mode` | `auto` (default), `battery` or `mains`: how a battery camera is treated, see "Battery cameras" below |
 | `horizontal_fov_deg` / `vertical_fov_deg` | field of view for PTZ tracking (default 95°/54°) |
 
 Tested with real hardware:
@@ -104,10 +105,38 @@ Tested with real hardware:
   Tested: pan right and back from the admin UI and the API.
 * **Privacy mode of the C200**: on and off by voice ("switch off the camera in the
   office"), state checked directly on the camera. Needs the cloud password.
-* **C410** (battery camera): was mostly unreachable during testing (sleeping), so it
-  could not be verified. Whether it offers RTSP/ONVIF and a usable speaker is open; as a
-  battery camera it may sleep between events, which limits its use as a permanent
-  microphone.
+* **C410** (battery camera): see "Battery cameras" below. Its speaker and RTSP/ONVIF are
+  still unchecked (only ports 8800 and 443 answer).
+
+#### Battery cameras (`power_mode`)
+
+A battery camera sleeps when idle and is then **not reachable at all** (no ping, no open
+ports). Measured on a C410 (firmware 1.2.1):
+
+* A connection attempt to port 8800 wakes it within about a second; it stays awake for
+  roughly 30 s and goes back to sleep. A ping does not wake it.
+* So anything that connects regularly keeps it awake and empties the battery: a health check
+  every 30 s alone would keep it awake about half of the time, a permanent video or audio
+  stream all of the time.
+* It wakes up by itself every few minutes for 3 to 6 s. Only one of 16 such windows
+  coincided with an event in the Tapo app, so waking up is **not** a motion signal. Its motion
+  and person detection cannot be heard locally while it sleeps (no ONVIF, no event push).
+
+JuStAI therefore treats such a camera as `low_power`:
+
+* **No permanent streams**: no continuous video analysis (so no watches or tracking on this
+  camera) and no microphone. Snapshots, analysis on request, live view and the speaker work.
+* **No health check by connecting**: the camera is shown as online ("sleeps when idle") and
+  its real state is only known when it is used.
+* **Woken on demand**: before a snapshot or live view JuStAI wakes it (about 1 to 2 s) and
+  fails with a clear error if it does not come up within 10 s.
+* **Privacy mode** logs in per call (after waking the camera).
+
+`power_mode` of the Tapo driver: `auto` (default) detects a battery camera through its battery
+API (needs the cloud password) and wakes it once when JuStAI starts; `battery` never contacts
+it at start (set this for a battery camera, it is the gentlest); `mains` skips the detection.
+Further tips for the battery life are in the Tapo app: lower the PIR sensitivity, detect only
+persons, and aim the camera away from bushes and branches.
 
 ### ONVIF / RTSP (`onvif`)
 

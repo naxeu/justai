@@ -299,7 +299,7 @@ Wiederherstellen und Deinstallieren: [DEPLOYMENT.md](DEPLOYMENT.md#backup-und-wi
 | Assistent sagt nur „Entschuldigung, dabei ist ein Fehler aufgetreten.“ | Meist fehlt der API-Key oder das Tageslimit ist erreicht: *Plugins → Gemini* und *Dashboard → KI-Provider* (pausierte Modelle sind orange). |
 | Handy zeigt Zertifikatswarnung | Zertifikat aus *Einstellungen → Geräte-App* installieren; die verwendete Adresse muss dort unter „Zertifikat gilt für“ stehen. |
 | Kamera wird nicht gefunden | Netzbereich bei *Suchen* prüfen; manuell mit IP hinzufügen. |
-| Kamera `offline` | IP geändert? (Im Router eine feste IP vergeben.) Akku-Kameras schlafen und eignen sich nicht als Mikrofon. |
+| Kamera `offline` | IP geändert? (Im Router eine feste IP vergeben.) Akku-Kameras schlafen (beim Tapo-Treiber die Stromversorgung auf `battery` stellen, siehe [Geräte](DEVICES.md)) und eignen sich nicht als Mikrofon. |
 | „Hey Justy“ wird nicht erkannt | *Audio*: bewegt sich der Pegel beim Sprechen? Deutlich und nicht zu weit weg sprechen. |
 | Assistent hört sich selbst | Beim Endpoint kalibrieren (Wellen-Symbol). |
 | Kein Ton von einer Kamera | „Verbinde die Kamera im Büro neu“ per Sprache oder *Geräte → Neu verbinden*; siehe [AUDIO.md](AUDIO.md). |

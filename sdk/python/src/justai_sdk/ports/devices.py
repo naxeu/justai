@@ -70,6 +70,11 @@ class ProbeResult(BaseModel):
     media: Go2rtcMedia | None = None
     warnings: list[str] = Field(default_factory=list)
     error: str | None = None
+    # The device sleeps when idle (battery camera): being unreachable is its normal state. The core
+    # then holds no permanent streams (no continuous video analysis, no microphone) and does not
+    # connect for health checks, because every connection wakes the device and drains the battery.
+    # It is reached on demand only (snapshots, live view, speaker).
+    low_power: bool = False
 
 
 class DeviceHealth(BaseModel):
@@ -109,6 +114,17 @@ class PrivacyControl(Protocol):
     async def get(self) -> bool: ...
 
     async def set(self, enabled: bool) -> None: ...
+
+
+@runtime_checkable
+class Wakeable(Protocol):
+    """Optional on a handle of a ``low_power`` device: wake it and wait until it is reachable.
+
+    The core calls this right before it needs the device (e.g. a snapshot); it returns False when
+    the device did not come up within ``timeout_s``.
+    """
+
+    async def wake(self, timeout_s: float = 10.0) -> bool: ...
 
 
 class DeviceHandle(Protocol):

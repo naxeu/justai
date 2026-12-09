@@ -281,7 +281,7 @@ Restore and uninstall: [DEPLOYMENT.md](DEPLOYMENT.md#backup-and-restore).
 | The assistant only says "Sorry, something went wrong." | Usually the API key is missing or the daily limit is reached: *Plugins → Gemini* and *Dashboard → AI providers* (paused models are orange). |
 | Phone shows a certificate warning | Install the certificate from *Settings → Device app*; the address used must be listed there under "Certificate valid for". |
 | Camera not found | Check the network range under *Search*; add it manually by IP. |
-| Camera `offline` | IP changed? (Give it a fixed IP in the router.) Battery cameras sleep and are not suitable as microphones. |
+| Camera `offline` | IP changed? (Give it a fixed IP in the router.) Battery cameras sleep (set the Tapo power supply to `battery`, see [Devices](DEVICES.md)) and are not suitable as microphones. |
 | "Hey Justy" is not recognised | *Audio*: does the level move when you speak? Speak clearly and not too far away. |
 | The assistant hears itself | Calibrate at the endpoint (wave symbol). |
 | No sound from a camera | "Reconnect the camera in the office" by voice or *Devices → Reconnect*; see [AUDIO.md](AUDIO.md). |

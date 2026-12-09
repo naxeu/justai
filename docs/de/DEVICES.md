@@ -42,7 +42,7 @@ legt der Core nur im Speicher an (`PATCH /api/streams`), sie landen nie in
 | Kamera | Stand | Was geprüft wurde |
 | --- | --- | --- |
 | **TP-Link Tapo C200** (Schwenk/Neigung, Netzbetrieb) | ✅ mit echter Hardware getestet | Video, Schnappschüsse, Mikrofon und Lautsprecher (Zwei-Wege-Audio), Wakeword → Antwort über den Kameralautsprecher, Echo-Kalibrierung, Schwenken/Neigen, Privatmodus |
-| **TP-Link Tapo C410** (Akku, ohne Schwenk/Neigung) | ⚪ ungetestet | war beim Test meist im Schlaf und nicht erreichbar, daher ließ sich nichts prüfen. RTSP/ONVIF-Unterstützung und Lautsprecher sind ungeprüft; als Akkukamera schläft sie evtl. zwischen Ereignissen, was für den Einsatz als Mikrofon wichtig ist |
+| **TP-Link Tapo C410** (Akku, ohne Schwenk/Neigung) | ⚪ teilweise geprüft | Wach- und Schlafverhalten gemessen (siehe "Akku-Kameras"); der Akku-Modus ist durch Unit-Tests abgedeckt, aber noch nicht über Tage an der Kamera beobachtet. Lautsprecher und RTSP/ONVIF sind ungeprüft; eine Akku-Kamera eignet sich nicht als Dauer-Mikrofon |
 | **Andere Tapo-Modelle** | ⚪ ungetestet | der Treiber `tapo` sollte mit Modellen funktionieren, die den Tapo-Stream bieten, aber das hat noch niemand geprüft |
 | **Andere ONVIF-/RTSP-Kameras** (Reolink, Hikvision, Dahua, Amcrest, …) | ⚪ ungetestet | der Treiber `onvif` ist implementiert und durch Unit-Tests abgedeckt, lief aber noch nicht an echten Kameras außer einer Tapo. Video und Schnappschüsse funktionieren sehr wahrscheinlich; **Lautsprecher (Backchannel) und PTZ hängen vom Modell ab** |
 
@@ -95,6 +95,7 @@ willkommen. Die Schnittstellen stehen unter [Plugins](PLUGINS.md), die Testumgeb
 | `password_hash` | alternativ Hash des Cloud-Passworts – reicht für den Stream inkl. Talkback, **nicht** für die lokale Steuerung |
 | `camera_username` / `camera_password` | Kamerakonto aus der Tapo-App: RTSP und ONVIF (PTZ über ONVIF Port 2020) |
 | `stream` | `tapo` (Standard, mit Backchannel) oder `rtsp` (ohne Lautsprecher) |
+| `power_mode` | `auto` (Standard), `battery` oder `mains`: wie eine Akku-Kamera behandelt wird, siehe "Akku-Kameras" unten |
 | `horizontal_fov_deg` / `vertical_fov_deg` | Bildwinkel für PTZ-Tracking (Standard 95°/54°) |
 
 Getestet mit echter Hardware:
@@ -111,10 +112,40 @@ Getestet mit echter Hardware:
   Schwenkmodellen), ersatzweise über ONVIF. Die lokale API scheitert gelegentlich
   beim Verbindungsaufbau (`pake_share failed`); dann übernimmt ONVIF. Getestet:
   Schwenken rechts und zurück aus der Admin-UI bzw. API.
-* **C410** (Akku-Kamera): war beim Test meist nicht erreichbar (schläft), daher nicht
-  geprüft. Ob sie RTSP/ONVIF und einen nutzbaren Lautsprecher bietet, ist offen; als
-  Akkukamera schläft sie evtl. zwischen Ereignissen, was den Dauerbetrieb als Mikrofon
-  einschränkt.
+* **C410** (Akku-Kamera): siehe "Akku-Kameras" unten. Lautsprecher und RTSP/ONVIF sind
+  weiterhin ungeprüft (nur Port 8800 und 443 antworten).
+
+#### Akku-Kameras (`power_mode`)
+
+Eine Akku-Kamera schläft im Leerlauf und ist dann **gar nicht erreichbar** (kein Ping, keine
+offenen Ports). Gemessen an einer C410 (Firmware 1.2.1):
+
+* Ein Verbindungsversuch auf Port 8800 weckt sie binnen etwa einer Sekunde, sie bleibt rund
+  30 s wach und schläft dann wieder ein. Ein Ping weckt sie nicht.
+* Alles, was regelmäßig verbindet, hält sie also wach und leert den Akku: Ein Health-Check
+  alle 30 s allein würde sie etwa die Hälfte der Zeit wach halten, ein dauerhafter Video-
+  oder Audiostream die ganze Zeit.
+* Von selbst wacht sie alle paar Minuten für 3 bis 6 s auf. Nur eines von 16 solcher
+  Fenster fiel mit einem Ereignis in der Tapo-App zusammen, Aufwachen ist also **kein**
+  Bewegungssignal. Ihre Bewegungs- und Personenerkennung ist lokal nicht zu hören, solange
+  sie schläft (kein ONVIF, kein Ereignis-Push).
+
+JuStAI behandelt eine solche Kamera deshalb als `low_power`:
+
+* **Keine Dauerstreams**: keine kontinuierliche Videoanalyse (also auch keine Beobachtungen
+  oder Verfolgung auf dieser Kamera) und kein Mikrofon. Schnappschüsse, Analyse auf Abruf,
+  Live-Ansicht und Lautsprecher funktionieren.
+* **Kein Health-Check per Verbindung**: Die Kamera erscheint als online ("schläft im
+  Leerlauf"), ihr wirklicher Zustand ist erst beim Benutzen bekannt.
+* **Wecken auf Abruf**: Vor einem Schnappschuss oder der Live-Ansicht weckt JuStAI sie (etwa
+  1 bis 2 s) und meldet einen klaren Fehler, wenn sie nach 10 s nicht antwortet.
+* Der **Privatsphäre-Modus** meldet sich bei jedem Aufruf neu an (nach dem Wecken).
+
+`power_mode` des Tapo-Treibers: `auto` (Standard) erkennt eine Akku-Kamera über ihre
+Akku-API (braucht das Cloud-Passwort) und weckt sie beim Start von JuStAI einmal; `battery`
+kontaktiert sie beim Start gar nicht (für eine Akku-Kamera am schonendsten); `mains` überspringt
+die Erkennung. Weitere Tipps für die Akkulaufzeit stehen in der Tapo-App: PIR-Empfindlichkeit
+senken, nur Personen erkennen und die Kamera nicht auf Büsche und Äste richten.
 
 ### ONVIF / RTSP (`onvif`)
 

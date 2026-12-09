@@ -64,10 +64,16 @@ class DeviceRuntime:
     def online(self) -> bool:
         return self.status == "online"
 
+    @property
+    def low_power(self) -> bool:
+        """Sleeps when idle (battery camera): no permanent streams, no polling, woken on demand."""
+        return bool(self.probe and self.probe.low_power)
+
 
 class DeviceManager:
     HEALTH_INTERVAL_S = 30.0
     STEP_TIMEOUT_S = 10.0  # per listener/close step when a device stops (30 s when it starts)
+    WAKE_TIMEOUT_S = 10.0  # how long a sleeping device may take to come up when it is needed
 
     def __init__(
         self,
@@ -166,12 +172,27 @@ class DeviceManager:
         if Capability.CAMERA_SNAPSHOT not in runtime.capabilities and \
                 Capability.VIDEO_INPUT not in runtime.capabilities:
             raise Unavailable(f"{runtime.name} has no camera")
+        await self.wake(runtime)
         data = await runtime.handle.snapshot()
         if data:
             return data
         if runtime.stream:
             return await self.go2rtc.snapshot(runtime.stream, width=width)
         raise Unavailable(f"{runtime.name} cannot provide snapshots")
+
+    async def wake(self, runtime: DeviceRuntime) -> None:
+        """Wake a sleeping (low-power) device before it is used; a no-op for all other devices.
+
+        Raises :class:`Unavailable` when it does not come up, so callers fail fast with a clear
+        message instead of waiting for a stream that will not start.
+        """
+        if not runtime.low_power:
+            return
+        wake = getattr(runtime.handle, "wake", None)
+        if wake is None:
+            return
+        if not await wake(self.WAKE_TIMEOUT_S):
+            raise Unavailable(f"{runtime.name} did not wake up (asleep, out of range or battery empty)")
 
     # ------------------------------------------------------------------ internals
     async def _run(self, runtime: DeviceRuntime) -> None:
@@ -202,10 +223,16 @@ class DeviceManager:
             if media.sub_sources:
                 runtime.sub_stream = stream_name(device.id, sub=True)
                 await self.go2rtc.set_stream(runtime.sub_stream, media.sub_sources)
-            runtime.measured = await self._measure_media(runtime.stream)
+            if not runtime.low_power:
+                # Measuring connects the camera for seconds: not for one that sleeps to save battery.
+                runtime.measured = await self._measure_media(runtime.stream)
+        info = probe.info.model_dump(exclude_none=True)
+        if runtime.low_power:
+            # Not contacted, so the probe may know less than an earlier one (model, firmware).
+            info = {**(device.info or {}), **info}
         await self.devices.set_status(device.id, status="online", detail=None,
                                       capabilities=sorted(runtime.capabilities),
-                                      info=probe.info.model_dump(exclude_none=True), seen=True)
+                                      info=info, seen=True)
         await self._set_status(runtime, "online", "; ".join(probe.warnings) or None, persist=False)
         runtime.ready.set()
         await self._notify(runtime, True)
