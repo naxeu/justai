@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1.7
 # JuStAI core: API, admin UI, audio/vision/AI engines and builtin plugins.
 
+# Models: by default downloaded and checksum-verified (stage "models"). For a rebuild that only changes code,
+# MODELS_FROM=justai5/core:local reuses the models of the previous image instead of downloading them again
+# (the upstream files are not pinned to a revision; they were verified when that image was built).
+ARG MODELS_FROM=models
+
 # ---------------------------------------------------------------- frontend build
 FROM node:22.23.3-bookworm-slim AS frontend
 WORKDIR /src/frontend
@@ -33,6 +38,8 @@ FROM builder AS models
 COPY scripts/fetch_models.py /tmp/fetch_models.py
 RUN /app/.venv/bin/python /tmp/fetch_models.py /models
 
+FROM ${MODELS_FROM} AS models-source
+
 # ------------------------------------------------------------------- runtime
 FROM python:3.12.12-slim-bookworm AS runtime
 RUN apt-get update \
@@ -44,7 +51,7 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     JUSTAI_MODELS_DIR=/models JUSTAI_DATA_DIR=/data JUSTAI_BUILTIN_PLUGINS_DIR=/app/plugins \
     JUSTAI_STATIC_DIR=/app/static HF_HUB_OFFLINE=1 HF_HOME=/models/hf
 COPY --from=builder /app/.venv /app/.venv
-COPY --from=models --chown=10001:10001 /models /models
+COPY --from=models-source --chown=10001:10001 /models /models
 COPY plugins /app/plugins
 COPY --from=frontend /src/frontend/dist /app/static
 WORKDIR /app

@@ -75,6 +75,13 @@ The plugin *OpenAI-compatible* already has an endpoint `ollama` with
 as additional endpoints with `locality: local`. Then assign the roles under *AI
 providers*, e.g. `conversation` → Ollama model, Gemini as fallback, or `local_only`.
 
+With a systemd Ollama, `scripts/ollama-for-docker.sh` binds it to the Docker bridge IP
+(`172.17.0.1`), so it is reachable from the container but not from the LAN; use
+`OLLAMA_HOST=172.17.0.1:11434` for the CLI afterwards. Tested on a CPU-only machine:
+`qwen3:4b-instruct-2507-q4_K_M` answers in German and calls tools correctly (about
+12 s per short answer). Avoid "thinking" models (`qwen3:4b`, `deepseek-r1`): they spend
+minutes on hidden reasoning, and `deepseek-r1` has no tool support.
+
 Choose a local model that handles tools and the languages you speak; small models often
 answer in English even when spoken to in German or Italian.
 

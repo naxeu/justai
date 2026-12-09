@@ -48,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: docker/core.Dockerfile
+      args:
+        MODELS_FROM: ${MODELS_FROM:-models}  # justai5/core:local = reuse the models of the last image
     image: justai5/core:local
     environment:
       JUSTAI_DATABASE_URL: postgresql+asyncpg://justai@postgres:5432/justai
