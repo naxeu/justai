@@ -71,6 +71,10 @@ class ServicesBackend(Protocol):
 
     async def complete(self, prompt: str, role: str) -> str: ...
 
+    async def analyze_image(self, jpeg: bytes, question: str | None) -> dict[str, Any]: ...
+
+    async def invoke_assistant(self, instruction: str, room_id: str | None, plugin_id: str) -> dict[str, Any]: ...
+
 
 class _Services(CoreServices):
     def __init__(self, ctx: InProcessPluginContext, backend: ServicesBackend) -> None:
@@ -105,6 +109,14 @@ class _Services(CoreServices):
     async def complete(self, prompt: str, *, role: str = "background") -> str:
         self._ctx.require(Permission.AI_INVOKE)
         return await self._backend.complete(prompt, role)
+
+    async def analyze_image(self, jpeg: bytes, *, question: str | None = None) -> dict[str, Any]:
+        self._ctx.require(Permission.VISION_ANALYZE)
+        return await self._backend.analyze_image(jpeg, question)
+
+    async def invoke_assistant(self, instruction: str, *, room_id: str | None = None) -> dict[str, Any]:
+        self._ctx.require(Permission.ASSISTANT_INVOKE)
+        return await self._backend.invoke_assistant(instruction, room_id, self._ctx.plugin_id)
 
 
 class DbPluginStore(PluginStore):

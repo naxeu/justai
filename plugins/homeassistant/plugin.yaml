@@ -1,0 +1,43 @@
+id: homeassistant
+name: "Home Assistant"
+version: 0.2.0
+description: "Connects JuStAI to Home Assistant and finds what it offers on its own: entities and areas, the actions of every integration, doorbells. Only address and token are set here; what the assistant may see comes from Home Assistant's own Assist exposure settings, and doors, gates and intercom cameras are marked with labels in Home Assistant (justai_open, justai_camera, justai_ring, justai_hide)."
+i18n:
+  de: {name: "Home Assistant", description: "Verbindet JuStAI mit Home Assistant und findet selbst, was dort angeboten wird: Entitäten und Bereiche, die Aktionen jeder Integration, Türklingeln. Hier stehen nur Adresse und Token. Was der Assistent sehen darf, bestimmen die Assist-Freigaben von Home Assistant, Türen, Tore und Kameras der Gegensprechanlage werden in Home Assistant mit Labels markiert (justai_open, justai_camera, justai_ring, justai_hide)."}
+  it: {name: "Home Assistant", description: "Collega JuStAI a Home Assistant e scopre da solo ciò che offre: entità e aree, le azioni di ogni integrazione, i campanelli. Qui si impostano solo indirizzo e token; ciò che l'assistente può vedere deriva dalle impostazioni di esposizione di Assist in Home Assistant, porte, cancelli e telecamere del citofono si contrassegnano con etichette in Home Assistant (justai_open, justai_camera, justai_ring, justai_hide)."}
+author: JuStAI
+license: MIT
+homepage: https://www.home-assistant.io
+types: [tool, integration]
+api: ">=1.0,<2.0"
+entrypoint: plugin:HomeAssistantPlugin
+# trusted + in_process: the plugin talks to a host on the local network that the admin
+# configures, which the sandbox and the static network_allowlist cannot express.
+trust: trusted
+runtime: in_process
+default_enabled: false
+provides: ["tool:homeassistant.entities", "tool:homeassistant.state", "tool:homeassistant.services", "tool:homeassistant.call_service", "tool:homeassistant.call_service_sensitive", "tool:homeassistant.watch", "tool:doorbell.entrances", "tool:doorbell.open", "tool:doorbell.history", "tool:doorbell.look", "tool:doorbell.visitor_mode", "tool:doorbell.visitor_cancel", "tool:doorbell.visitor_brief"]
+permissions: [tools.provide, network.lan, events.publish, storage.plugin, devices.read, devices.control, vision.analyze, assistant.invoke]
+secret_fields: [token]
+config_schema:
+  type: object
+  required: [base_url, token]
+  properties:
+    base_url:
+      type: string
+      default: "http://homeassistant.local:8123"
+      description: Base URL of Home Assistant (no trailing path)
+      x-i18n:
+        de: {title: "Adresse", description: "Basis-URL von Home Assistant (ohne Pfad)"}
+    token:
+      type: string
+      description: Long-lived access token (HA profile -> Security)
+      x-i18n:
+        de: {title: "Zugriffstoken", description: "Langzeit-Zugriffstoken (HA-Profil -> Sicherheit)"}
+    verify_tls:
+      type: boolean
+      default: true
+  # Older versions stored more keys (allowed_domains, doors, ...): they are ignored, not an error.
+  additionalProperties: true
+requirements:
+  memory_mb: 64

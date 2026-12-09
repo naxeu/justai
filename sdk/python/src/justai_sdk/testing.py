@@ -93,6 +93,11 @@ class FakeServices(CoreServices):
         self._ctx = ctx
         self.said: list[tuple[str, str]] = []
         self.shown: list[tuple[str, dict[str, Any]]] = []
+        self.invoked: list[tuple[str | None, str]] = []
+        self.image_analysis: dict[str, Any] = {"people": [], "unknown_faces": 0, "persons_detected": 0,
+                                               "objects": {}, "description": None}
+        self.analyzed: list[tuple[int, str | None]] = []
+        self.delivered = True
 
     async def list_devices(self) -> list[dict[str, Any]]:
         self._ctx.require(Permission.DEVICES_READ)
@@ -124,6 +129,16 @@ class FakeServices(CoreServices):
     async def complete(self, prompt: str, *, role: str = "background") -> str:
         self._ctx.require(Permission.AI_INVOKE)
         return ""
+
+    async def analyze_image(self, jpeg: bytes, *, question: str | None = None) -> dict[str, Any]:
+        self._ctx.require(Permission.VISION_ANALYZE)
+        self.analyzed.append((len(jpeg), question))
+        return dict(self.image_analysis)
+
+    async def invoke_assistant(self, instruction: str, *, room_id: str | None = None) -> dict[str, Any]:
+        self._ctx.require(Permission.ASSISTANT_INVOKE)
+        self.invoked.append((room_id, instruction))
+        return {"delivered": self.delivered, "mode": "start", "room_id": room_id}
 
 
 class FakePluginContext(PluginContext):

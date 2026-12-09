@@ -452,12 +452,18 @@ class VisionEngine:
     async def analyze_device(self, device_id: str) -> dict[str, Any]:
         """Full-resolution analysis of a fresh snapshot (tools, admin UI)."""
         jpeg = await self.devices.snapshot(device_id, width=1920)
+        return await self.analyze_jpeg(jpeg, device_id)
+
+    async def analyze_jpeg(self, jpeg: bytes, device_id: str | None = None) -> dict[str, Any]:
+        """Objects and known faces in a JPEG. With a device its privacy zones and face setting apply;
+        without one (an image from outside, e.g. a doorbell camera behind Home Assistant) neither does."""
         decoded = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if decoded is None:
             raise RuntimeError("snapshot could not be decoded")
         image = cast(Image, decoded)
-        cfg = self.config(device_id)
-        image = apply_privacy_mask(image, [z.points for z in cfg.privacy_zones])
+        cfg = self.config(device_id) if device_id else None
+        if cfg is not None:
+            image = apply_privacy_mask(image, [z.points for z in cfg.privacy_zones])
         result: dict[str, Any] = {"detections": [], "faces": [], "image_bgr": image}
         loop = asyncio.get_running_loop()
         if self.detector is not None:
@@ -465,7 +471,7 @@ class VisionEngine:
                 dets = await loop.run_in_executor(self._pool, self.detector.detect, image, 0.4)
             result["detections"] = dets
         analyzer = self.faces
-        if analyzer is not None and cfg.faces:
+        if analyzer is not None and (cfg is None or cfg.faces):
             async with self._sem:
                 faces = await loop.run_in_executor(self._pool, analyzer.detect_faces, image)
             for face in faces:

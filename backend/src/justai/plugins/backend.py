@@ -9,6 +9,7 @@ from justai_sdk.ports.ai import ChatMessage, Role
 
 from justai.ai.config import ModelRole
 from justai.common.errors import Unavailable
+from justai.endpoints.service import DeviceRole
 
 if TYPE_CHECKING:
     from justai.container import Container
@@ -54,3 +55,39 @@ class CoreServicesBackend:
     async def complete(self, prompt: str, role: str) -> str:
         result = await self.c.ai.chat(ModelRole(role), [ChatMessage(role=Role.USER, content=prompt)])
         return result.text
+
+    async def analyze_image(self, jpeg: bytes, question: str | None) -> dict[str, Any]:
+        vision = self.c.extensions.get("vision")
+        if vision is None:
+            raise Unavailable("vision not available")
+        result: dict[str, Any] = await vision.analyze_external_image(jpeg, question)
+        return result
+
+    async def _is_guest_endpoint(self, endpoint_id: str) -> bool:
+        return str((await self.c.endpoints.get(endpoint_id)).config.conversation.default_role) == "guest"
+
+    async def invoke_assistant(self, instruction: str, room_id: str | None, plugin_id: str) -> dict[str, Any]:
+        """Bring a message to the residents: into the ongoing conversation if there is one, otherwise a new
+        conversation in ``room_id``. Endpoints with the role ``guest`` (an outdoor unit) are never used:
+        what is meant for the residents must not reach a visitor."""
+        conversations = self.c.conversations
+        for session in reversed(conversations.active()):  # most recent first
+            endpoint_id = session.endpoint_id
+            if endpoint_id is None or await self._is_guest_endpoint(endpoint_id):
+                continue
+            await self.c.audit.record(f"plugin:{plugin_id}", "assistant.invoke", session.ctx.room_id or "",
+                                      text=instruction[:200], mode="inject")
+            await conversations.start(endpoint_id, trigger="automation", instruction=instruction)
+            return {"delivered": True, "mode": "inject", "room_id": session.ctx.room_id, "endpoint_id": endpoint_id}
+        candidates = [e for e in await self.c.endpoints.list(room_id=room_id)  # no room: every room
+                      if e.enabled and e.primary(DeviceRole.SPEAKER) and e.id in self.c.audio.endpoints
+                      and e.config.conversation.default_role != "guest"]
+        candidates.sort(key=lambda e: -e.priority)
+        if not candidates:
+            return {"delivered": False, "reason": "no usable endpoint with a speaker"
+                    + (" in that room" if room_id else "")}
+        chosen = candidates[0]
+        await self.c.audit.record(f"plugin:{plugin_id}", "assistant.invoke", chosen.room_id, text=instruction[:200],
+                                  mode="start")
+        await conversations.start(chosen.id, trigger="automation", instruction=instruction)
+        return {"delivered": True, "mode": "start", "room_id": chosen.room_id, "endpoint_id": chosen.id}

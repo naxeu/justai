@@ -98,6 +98,8 @@ through the context checks the permission (`ctx.require(...)`).
 | `services.say(room_id, text)` | `speaker.write`, through the output router |
 | `services.show(room_id, document)` | `display.write`, through the output router |
 | `services.complete(prompt, role=…)` | `ai.invoke`, through the AI router (privacy rules apply) |
+| `services.analyze_image(jpeg, question=…)` | `vision.analyze`: objects, known faces (`people`) and a short `description` of an image from outside (the description is image content, i.e. untrusted) |
+| `services.invoke_assistant(instruction, room_id=…)` | `assistant.invoke`: tells the assistant something for the residents, into the ongoing conversation or else a new one in `room_id`; never reaches `guest` endpoints. Not available in the sandbox |
 
 Plugins never talk to speakers or displays directly. Every output goes through the output
 router.
@@ -239,6 +241,7 @@ uv run pytest plugins/example-weather/tests
 | `gemini` | LLM, vision, realtime (Gemini Live) | builtin |
 | `openai-compat` | LLM through an OpenAI-compatible API (Ollama and others) | builtin |
 | `vision-opencv` | object detection (YOLOX), faces (YuNet/SFace) | builtin |
+| `homeassistant` | query and control Home Assistant, state-change events (see [HOMEASSISTANT.md](HOMEASSISTANT.md); off until configured) | trusted |
 | `finance` | prices and charts (unofficial Yahoo chart API, see note) | builtin |
 | `example-weather` | weather from Open-Meteo, **reference example**, runs in the sandbox | untrusted |
 

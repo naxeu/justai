@@ -133,6 +133,16 @@ class CoreServices(abc.ABC):
     @abc.abstractmethod
     async def complete(self, prompt: str, *, role: str = "background") -> str: ...  # ai.invoke
 
+    async def analyze_image(self, jpeg: bytes, *, question: str | None = None) -> dict[str, Any]:  # vision.analyze
+        """Objects and known faces in a JPEG from outside (``people``, ``unknown_faces``, ``objects``) plus an
+        optional answer to ``question`` (``description``, from an image, so untrusted text)."""
+        raise NotImplementedError
+
+    async def invoke_assistant(self, instruction: str, *, room_id: str | None = None) -> dict[str, Any]:
+        # assistant.invoke: tell the assistant something for the residents: into the ongoing conversation or,
+        # without one, a new conversation in ``room_id``. Never reaches guest endpoints (outdoor units).
+        raise NotImplementedError
+
 
 class PluginContext(abc.ABC):
     plugin_id: str
