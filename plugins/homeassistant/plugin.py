@@ -157,6 +157,8 @@ class NoArgs(BaseModel):
 class DoorParams(BaseModel):
     door: str = Field("", description="Entrance: its group name or part of the opener's name, e.g. 'Tor' or "
                       "'Haustür' (see doorbell.entrances); may be empty if there is only one")
+    opener: str = Field("", description="Only if the entrance has several openers (e.g. gate and pedestrian door "
+                        "at one intercom): which one, e.g. 'Tor' or 'Tür'")
 
 
 class HistoryParams(BaseModel):
@@ -563,9 +565,11 @@ class HomeAssistantPlugin(Plugin):
                          f"open: {', '.join(i.name for i in v['openers']) or '-'})")
         return "; ".join(parts)
 
-    def _group(self, key: str) -> tuple[str | None, ToolResult | None]:
+    def _group(self, key: str, need_opener: bool = False) -> tuple[str | None, ToolResult | None]:
         """Entrance group for 'Tor', 'Haustür', '' ... (the group the user means, or an error to hand back)."""
         groups = self.disc.groups()
+        if need_opener and any(v["openers"] for v in groups.values()):
+            groups = {g: v for g, v in groups.items() if v["openers"]}
         if not groups:
             return None, ToolResult.failure("no_entrances", "Home Assistant has no doorbell or opener marked for "
                                             "JuStAI (labels justai_open / justai_ring)")
@@ -594,15 +598,32 @@ class HomeAssistantPlugin(Plugin):
                for g, v in self.disc.groups().items()]
         return ToolResult.success({"entrances": out}, message=f"{len(out)} entrances")
 
+    @staticmethod
+    def _pick_openers(openers: list[Item], *keys: str) -> list[Item]:
+        """Narrow several openers of one entrance down by the words that tell them apart ('Tor' vs 'Tür')."""
+        if len(openers) < 2:
+            return openers
+        words = [{fold(w) for w in re.split(r"\W+", i.name) if w} for i in openers]
+        common = set.intersection(*words)
+        for key in keys:
+            k = fold(key)
+            if len(k) < 3:
+                continue
+            hits = [i for i, w in zip(openers, words)
+                    if any(d and (d == k or d in k or k in d) for d in w - common)]
+            if len(hits) == 1:
+                return hits
+        return openers
+
     async def doorbell_open(self, p: DoorParams, tc: ToolContext) -> ToolResult:
         try:
             await self._ensure_discovery()
         except Exception as exc:
             return self._unavailable(exc)
-        group, err = self._group(p.door)
+        group, err = self._group(p.door, need_opener=True)
         if err or group is None:
             return err or ToolResult.failure("unknown_door", "unknown entrance")
-        openers = self.disc.groups()[group]["openers"]
+        openers = self._pick_openers(self.disc.groups()[group]["openers"], p.opener, p.door)
         if len(openers) != 1:
             return ToolResult.failure("unknown_door" if not openers else "ambiguous",
                                       f"'{group or 'default'}': " + (", ".join(i.name for i in openers)
@@ -754,7 +775,8 @@ class HomeAssistantPlugin(Plugin):
         openers = self.disc.groups().get(ring.group, {}).get("openers") or []
         if openers:
             ask = ("Then ask whether you should open the door"
-                   + (f" ({', '.join(i.name for i in openers)})" if len(openers) > 1 else "")
+                   + (f" ({', '.join(i.name for i in openers)}; ask which one if unclear and pass it as opener)"
+                      if len(openers) > 1 else "")
                    + f". Only if they clearly say yes, call doorbell.open with door '{ring.group}'; their yes "
                    "answers its confirmation. Never open the door on your own.")
         else:

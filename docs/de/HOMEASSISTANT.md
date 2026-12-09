@@ -51,6 +51,10 @@ sicherheitsrelevant und wird nicht aus Namen geraten, sondern über **HA-Labels*
 Standardgruppe. Schreibweise egal (`JuStAI open Tür` = `justai_open_tuer`). **Die Kamera eines Eingangs wird nur für
 die Klingel desselben Eingangs benutzt.** Eine Kamera am Hoftor sagt nichts über die Haustür.
 
+**Mehrere Öffner an einem Eingang** (z. B. Hoftor und Fußgängertür an einer Türstation): alle mit demselben
+Gruppen-Label versehen (`justai_open_hof`). Der Assistent unterscheidet sie an den Wörtern, in denen sich ihre Namen
+unterscheiden ("Tor", "Tür"), und fragt bei Unklarheit nach.
+
 Ohne Labels sieht das Plugin die Klingeln (über `doorbell`), kann aber nichts öffnen und keine Kamera nutzen.
 
 ## Tools

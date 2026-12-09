@@ -513,3 +513,19 @@ def test_visitor_ring_event_only_while_visitor_mode_is_active_for_that_entrance(
         "plugin.homeassistant.doorbell_ring") == 3
     visitor = next(e for e in ctx.events if e.type.endswith("visitor_ring"))
     assert "person_id" not in visitor.payload  # a visitor session must not inherit a resident identity
+
+
+def test_one_intercom_with_gate_and_pedestrian_door() -> None:
+    ctx, plugin, calls = make()
+    disc, Item = plugin.disc, module.Item
+    gate = Item("button.t_tor", "Türstation Tor öffnen", "", "hof")
+    door = Item("button.t_tuer", "Türstation Tür öffnen", "", "hof")
+    disc.openers[:] = [gate, door]
+    for kw, want in [({"door": "Tor"}, "button.t_tor"), ({"door": "Hoftor"}, "button.t_tor"),
+                     ({"door": "Tür"}, "button.t_tuer"), ({"door": "hof", "opener": "Tür"}, "button.t_tuer")]:
+        r = call(ctx, "doorbell.open", kw)
+        assert r.ok, (kw, r.message)
+        assert calls[-1][2] == {"entity_id": want}, kw
+    n = len(calls)
+    assert call(ctx, "doorbell.open", {"door": "hof"}).error_code == "ambiguous"
+    assert len(calls) == n
