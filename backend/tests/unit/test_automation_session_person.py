@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+from justai_sdk.events import Event
+
 from justai.automation.engine import AutomationEngine
 from justai.common.errors import NotFound
-from justai_sdk.events import Event
 
 
 def engine(default_role: str | None) -> SimpleNamespace:

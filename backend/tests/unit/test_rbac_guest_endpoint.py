@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from justai.auth.rbac import conversation_permissions
 from justai_sdk.permissions import Permission
+
+from justai.auth.rbac import conversation_permissions
 
 
 def test_recognised_resident_at_a_guest_endpoint_cannot_control_devices() -> None:

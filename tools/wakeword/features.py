@@ -5,10 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
 
 sys.path.insert(0, str(Path(os.environ.get("WAKEWORD_WORK", ".")).resolve() / "pkg"))
-from openwakeword.utils import AudioFeatures  # noqa: E402
+from openwakeword.utils import AudioFeatures
 
 ROOT = Path(os.environ.get("WAKEWORD_WORK", ".")).resolve()
 SR = 16000

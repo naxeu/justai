@@ -78,7 +78,7 @@ def download(root: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         print(f"downloading {target}", flush=True)
         tmp = path.with_suffix(path.suffix + ".part")
-        urllib.request.urlretrieve(url, tmp)  # noqa: S310 (fixed https URLs)
+        urllib.request.urlretrieve(url, tmp)  # fixed https URLs, checksum checked below
         actual = sha256(tmp)
         if actual != digest:
             tmp.unlink()

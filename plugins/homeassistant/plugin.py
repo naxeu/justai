@@ -218,7 +218,9 @@ class HomeAssistantPlugin(Plugin):
           parameters=ServiceParams, side_effect=SideEffect.PHYSICAL, timeout_s=20, **home), self.call_service)
         t(ToolDefinition(name="homeassistant.call_service_sensitive", description="Like homeassistant.call_service "
           "for security-relevant things (locks, alarm panels, scripts, garage doors). Call it when the user asks: "
-          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; never in the same turn as this call.",
+          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. "
+          "Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; "
+          "never in the same turn as this call.",
           parameters=ServiceParams, side_effect=SideEffect.PHYSICAL, requires_confirmation=True, timeout_s=20,
           **home), self.call_service_sensitive)
         t(ToolDefinition(name="homeassistant.watch", description="Turn state changes of an entity into events so "
@@ -243,7 +245,10 @@ class HomeAssistantPlugin(Plugin):
         t(ToolDefinition(name="doorbell.visitor_mode", description="Tell the assistant to handle visitors at an "
           "entrance while the resident is away or busy: it then talks to whoever rings (it can never open the door "
           "for them). Only on the explicit request of a resident. Call it when asked: "
-          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; never in the same turn as this call.", parameters=VisitorModeParams,
+          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. "
+          "Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; "
+          "never in the same turn as this call.",
+          parameters=VisitorModeParams,
           permissions=["devices.control"], side_effect=SideEffect.PHYSICAL, requires_confirmation=True,
           timeout_s=15, **home), self.visitor_mode)
         t(ToolDefinition(name="doorbell.visitor_cancel", description="End visitor handling (visitors are no longer "
@@ -561,7 +566,9 @@ class HomeAssistantPlugin(Plugin):
     @staticmethod
     def _match(key: str, candidates: list[str]) -> bool:
         k = fold(key)
-        return len(k) >= 3 and any(c and (c == k or (len(c) >= 3 and (c in k or k in c))) for c in map(fold, candidates))
+        return len(k) >= 3 and any(
+            c and (c == k or (len(c) >= 3 and (c in k or k in c))) for c in map(fold, candidates)
+        )
 
     def _describe_groups(self) -> str:
         parts = []
@@ -614,7 +621,7 @@ class HomeAssistantPlugin(Plugin):
             k = fold(key)
             if len(k) < 3:
                 continue
-            hits = [i for i, w in zip(openers, words)
+            hits = [i for i, w in zip(openers, words, strict=True)
                     if any(d and (d == k or d in k or k in d) for d in w - common)]
             if len(hits) == 1:
                 return hits

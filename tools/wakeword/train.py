@@ -96,8 +96,11 @@ def main():
                                  for i in range(0, len(V_b), 8192)])
             a2 = model(torch.from_numpy(A2_ho)).squeeze(1).numpy()
         model.train()
-        return {"names-fp@0.5": round(float((a2 > 0.5).mean()), 4), "names-fp@0.8": round(float((a2 > 0.8).mean()), 4)} | {f"recall@{t}": round(float((pv > t).mean()), 3) for t in (0.5, 0.8)} | \
-               {f"ev/h@{t}": round(events(fb, t) / hours_b, 2) for t in (0.5, 0.8, 0.95)}
+        return (
+            {"names-fp@0.5": round(float((a2 > 0.5).mean()), 4), "names-fp@0.8": round(float((a2 > 0.8).mean()), 4)}
+            | {f"recall@{t}": round(float((pv > t).mean()), 3) for t in (0.5, 0.8)}
+            | {f"ev/h@{t}": round(events(fb, t) / hours_b, 2) for t in (0.5, 0.8, 0.95)}
+        )
 
     best, best_state = None, None
     for step in range(1, steps + 1):

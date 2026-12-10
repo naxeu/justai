@@ -55,9 +55,14 @@ ENTITY_REGISTRY = [
 ]
 DEVICE_REGISTRY = [{"id": "dev-door", "name": "Türstation", "area_id": "a-yard", "labels": []}]
 AREAS = [{"area_id": "a-kitchen", "name": "Kitchen"}, {"area_id": "a-yard", "name": "Hof"}]
-LABELS = [{"label_id": "lb-open-tor", "name": "justai-open-tor"}, {"label_id": "lb-open-tuer", "name": "JuStAI open tür"},
-          {"label_id": "lb-ring-tor", "name": "justai_ring_tor"}, {"label_id": "lb-cam-tor", "name": "justai-camera-tor"},
-          {"label_id": "lb-hide", "name": "justai-hide"}, {"label_id": "lb-other", "name": "Favourites"}]
+LABELS = [
+    {"label_id": "lb-open-tor", "name": "justai-open-tor"},
+    {"label_id": "lb-open-tuer", "name": "JuStAI open tür"},
+    {"label_id": "lb-ring-tor", "name": "justai_ring_tor"},
+    {"label_id": "lb-cam-tor", "name": "justai-camera-tor"},
+    {"label_id": "lb-hide", "name": "justai-hide"},
+    {"label_id": "lb-other", "name": "Favourites"},
+]
 EXPOSED = {"exposed_entities": {"sensor.power": {"conversation": True}, "light.hidden": {"conversation": False},
                                 "script.goodnight": {"conversation": True}, "lock.front": {"conversation": True}}}
 SERVICES = [
@@ -474,7 +479,7 @@ def test_history_survives_missing_photo_folder() -> None:
 
 # visitor mode --------------------------------------------------------------------------------------------------------
 def test_visitor_mode_only_talks_and_never_opens_a_door() -> None:
-    ctx, plugin, calls = make()
+    ctx, _plugin, calls = make()
     assert "doorbell.visitor_open" not in ctx.tools
     assert call(ctx, "doorbell.visitor_brief", {"door": "tor"}).error_code == "no_visitor_mode"
     set_ = call(ctx, "doorbell.visitor_mode", {"door": "Hoftor", "minutes": 60,

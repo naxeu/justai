@@ -3,8 +3,8 @@
 Usage: generate_clips.py pos|adv|adv2|neg COUNT   (run inside the work directory, see README.md)
 """
 import json
-import os
 import multiprocessing as mp
+import os
 import random
 import sys
 from pathlib import Path
@@ -117,14 +117,14 @@ def synth(voice, n_spk, text, rng):
 
 
 def worker(args):
-    wid, kind, count, seed = args
+    _wid, kind, count, seed = args
     rng = random.Random(seed)
     voices = load_voices()
     en = [v for v in voices if v[1] == "en"]
     de = [v for v in voices if v[1] == "de"]
     other = voices
     out = []
-    for i in range(count):
+    for _ in range(count):
         if kind == "pos":
             pool, phrases = (en, POSITIVE) if rng.random() < 0.55 else (de, POSITIVE_DE)
         elif kind == "adv":
@@ -138,7 +138,7 @@ def worker(args):
                 pool, phrases = de, SENTENCES_DE
             if rng.random() < 0.1:
                 pool = other
-        name, lang, n_spk, voice = rng.choice(pool)
+        name, _lang, n_spk, voice = rng.choice(pool)
         text = rng.choice(phrases)
         try:
             x = synth(voice, n_spk, text, rng)
