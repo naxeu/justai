@@ -18,6 +18,9 @@ entrance, only via `doorbell.open`), `justai_camera` (image analysed on every ri
 does not flag), `justai_hide` (never visible). A suffix groups things of one entrance: `justai_open_tor`,
 `justai_ring_tor`, `justai_camera_tor`. A camera is only used for rings of its own group.
 
+Several openers of one entrance (gate and pedestrian door at one intercom) carry the same group label
+(`justai_open_hof`); the assistant tells them apart by the words that differ in their names ("gate", "door").
+
 | Tool | Effect | Confirmation |
 | --- | --- | --- |
 | `homeassistant.entities` / `.state` / `.services` | find entities, read state, list the actions of a domain | no |
@@ -42,5 +45,9 @@ for a visitor.
 
 **Core rules for the outdoor unit** (`guest` endpoint): automation sessions do not borrow the automation owner's
 identity there; a recognised face/voice never raises it to `devices.control`; `assistant.invoke` never reaches it.
+
+Tested with the real installation: ring at the gate → announcement with image analysis; "open the gate" → one
+question → "yes" → gate opens. Not tested: recognising a known face, the pedestrian door, visitor mode with an outdoor
+unit as `guest` endpoint.
 
 Setup, details, limits and what is tested: [German version](de/HOMEASSISTANT.md).

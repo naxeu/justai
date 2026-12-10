@@ -125,8 +125,9 @@ Wortlaut; Bewohner-Recht und Bestätigung nötig). `doorbell.visitor_cancel` bee
 * `assistant.invoke` aus Plugins liefert nie an `guest`-Endpunkte.
 
 Getestet mit Unit-Tests (Plugin gegen simuliertes HA, Core-Regeln mit Attrappen) und read-only gegen eine echte
-HA-Instanz (Erkennung, Sichtbarkeit, Klingelprotokoll mit Fotos). **Nicht** getestet: der Gesamtablauf mit einer echten
-Klingel, Gesichtserkennung am Tor, die Labels in einer echten HA-Instanz, ein echtes Öffnen.
+HA-Instanz (Erkennung, Sichtbarkeit, Labels, Klingelprotokoll mit Fotos). Mit der echten Anlage geprüft: Klingeln am
+Hoftor → Meldung im Dialog mit Bildanalyse, „Öffne das Tor" → Rückfrage → „Ja" → Tor geht auf. **Nicht** getestet:
+Erkennung eines bekannten Gesichts (Lisa), die Fußgängertür, der Besuchermodus mit einem Außengerät als `guest`-Endpunkt.
 
 ## Grenzen
 
