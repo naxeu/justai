@@ -34,7 +34,7 @@ backup, update, cameras, config; targets in the service data (`area_id`, `device
 **Ring flow:** HA reports the ring over the WebSocket → the plugin fetches the image of the camera of the same group,
 JuStAI analyses it (known faces, short description) → the assistant tells the residents (`assistant.invoke`) in the
 ongoing indoor conversation or a new one ("Excuse me Julian, Lisa just rang at the gate. Shall I open the door?") →
-on a clear "yes" it calls `doorbell.open` (the yes is the spoken confirmation). Guest endpoints (outdoor unit) never
+on a clear "yes" it calls `doorbell.open`, which only prepares the action; after one more short question, the next clear "yes" triggers it (`assistant.confirm_action`). Guest endpoints (outdoor unit) never
 receive the message; image text is passed as untrusted data.
 
 **Visitor mode:** only on a resident's explicit request, time limited, talk only. The assistant can **never** open a door

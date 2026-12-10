@@ -88,8 +88,10 @@ Eingänge (`justai_open`) laufen ausschließlich über `doorbell.open`.
    Meldung dort ("Entschuldigung Julian, aber Lisa hat gerade am Tor geklingelt. Soll ich ihr die Tür öffnen?").
    Sonst startet ein neuer Dialog, im JuStAI-Raum, der dem HA-Bereich der Klingel entspricht (gleicher Name), sonst
    an einem beliebigen Innen-Endpunkt mit Lautsprecher. **Endpunkte mit der Rolle `guest` bekommen die Meldung nie.**
-4. Auf ein klares "Ja, mach das bitte" ruft der Assistent `doorbell.open` auf. Ihr Ja ist die verlangte gesprochene
-   Bestätigung; ohne ausdrückliches Ja öffnet er nichts.
+4. Auf ein klares "Ja, mach das bitte" ruft der Assistent `doorbell.open` auf. Das bereitet das Öffnen nur vor; der
+   Assistent fragt noch einmal kurz nach, und erst Ihre **nächste** Antwort (ein klares Ja) löst es aus
+   (`assistant.confirm_action`). So verlangt es der Core: Eine Bestätigung muss nach der Vorbereitung gesprochen
+   werden. Ohne ausdrückliches Ja öffnet er nichts.
 
 Mehrere Klingeln innerhalb von 30 s werden einmal gemeldet; ein HA-Neustart gilt nicht als Klingeln; im Besuchermodus
 gibt es keine Meldung nach innen; schlägt die Bildanalyse fehl, kommt die Meldung ohne Bild. Text im Kamerabild ist für

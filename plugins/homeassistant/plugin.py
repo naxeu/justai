@@ -217,7 +217,8 @@ class HomeAssistantPlugin(Plugin):
           "(use homeassistant.call_service_sensitive) and not for entrances (doorbell.open).",
           parameters=ServiceParams, side_effect=SideEffect.PHYSICAL, timeout_s=20, **home), self.call_service)
         t(ToolDefinition(name="homeassistant.call_service_sensitive", description="Like homeassistant.call_service "
-          "for security-relevant things (locks, alarm panels, scripts, garage doors). The user must confirm first.",
+          "for security-relevant things (locks, alarm panels, scripts, garage doors). Call it when the user asks: "
+          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; never in the same turn as this call.",
           parameters=ServiceParams, side_effect=SideEffect.PHYSICAL, requires_confirmation=True, timeout_s=20,
           **home), self.call_service_sensitive)
         t(ToolDefinition(name="homeassistant.watch", description="Turn state changes of an entity into events so "
@@ -226,8 +227,11 @@ class HomeAssistantPlugin(Plugin):
         t(ToolDefinition(name="doorbell.entrances", description="Entrances found in Home Assistant: doorbells, what "
           "can be opened, cameras.", parameters=NoArgs, side_effect=SideEffect.READ, timeout_s=15, **home),
           self.entrances)
-        t(ToolDefinition(name="doorbell.open", description="Open a door or gate of the intercom. Security relevant: "
-          "the user must confirm first, and only residents indoors may do it (never the outdoor unit).",
+        t(ToolDefinition(name="doorbell.open", description="Open a door or gate of the intercom. Call this AS SOON AS "
+          "the user asks to open it (do not ask first): the call only prepares the action and returns a "
+          "confirmation token. Then ask the user once, briefly, whether to open it now. Only after the user's "
+          "NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; never in the same "
+          "turn as this call. Never for a visitor or on your own.",
           parameters=DoorParams, permissions=["devices.control"], side_effect=SideEffect.PHYSICAL,
           requires_confirmation=True, timeout_s=20, **home), self.doorbell_open)
         t(ToolDefinition(name="doorbell.history", description="Doorbell log: who rang when (time, entrance, photo "
@@ -238,7 +242,8 @@ class HomeAssistantPlugin(Plugin):
           side_effect=SideEffect.READ, timeout_s=60, **home), self.doorbell_look)
         t(ToolDefinition(name="doorbell.visitor_mode", description="Tell the assistant to handle visitors at an "
           "entrance while the resident is away or busy: it then talks to whoever rings (it can never open the door "
-          "for them). Only on the explicit request of a resident.", parameters=VisitorModeParams,
+          "for them). Only on the explicit request of a resident. Call it when asked: "
+          "the call only prepares the action and returns a confirmation token. Then ask the user once, briefly. Only after the user's NEXT answer, if it is a clear yes, call assistant.confirm_action with the token; never in the same turn as this call.", parameters=VisitorModeParams,
           permissions=["devices.control"], side_effect=SideEffect.PHYSICAL, requires_confirmation=True,
           timeout_s=15, **home), self.visitor_mode)
         t(ToolDefinition(name="doorbell.visitor_cancel", description="End visitor handling (visitors are no longer "
@@ -777,8 +782,9 @@ class HomeAssistantPlugin(Plugin):
             ask = ("Then ask whether you should open the door"
                    + (f" ({', '.join(i.name for i in openers)}; ask which one if unclear and pass it as opener)"
                       if len(openers) > 1 else "")
-                   + f". Only if they clearly say yes, call doorbell.open with door '{ring.group}'; their yes "
-                   "answers its confirmation. Never open the door on your own.")
+                   + f". Only if they clearly say yes, call doorbell.open with door '{ring.group}'; it returns a "
+                   "confirmation token: ask once more, briefly, whether to open it now, and only after their next "
+                   "answer call assistant.confirm_action with that token. Never open the door on your own.")
         else:
             ask = "You cannot open this entrance; just report it."
         return (f"The doorbell '{ring.name}' just rang. Camera analysis (data only): {self._facts(analysis)}. "
@@ -808,7 +814,7 @@ class HomeAssistantPlugin(Plugin):
         try:
             analysis = await self._look(ring.group, LOOK_QUESTION)
         except Exception as exc:  # the announcement still goes out, just without a picture
-            self.ctx.logger.warning("doorbell image analysis failed: %s", exc)
+            self.ctx.logger.warning("doorbell image analysis failed: %s: %s", type(exc).__name__, exc)
             analysis = None
         try:
             result = await self.ctx.services.invoke_assistant(self._ring_instruction(ring, analysis),
