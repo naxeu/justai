@@ -42,7 +42,7 @@ legt der Core nur im Speicher an (`PATCH /api/streams`), sie landen nie in
 | Kamera | Stand | Was geprüft wurde |
 | --- | --- | --- |
 | **TP-Link Tapo C200** (Schwenk/Neigung, Netzbetrieb) | ✅ mit echter Hardware getestet | Video, Schnappschüsse, Mikrofon und Lautsprecher (Zwei-Wege-Audio), Wakeword → Antwort über den Kameralautsprecher, Echo-Kalibrierung, Schwenken/Neigen, Privatmodus |
-| **TP-Link Tapo C410** (Akku, ohne Schwenk/Neigung) | ⚪ teilweise geprüft | Wach- und Schlafverhalten gemessen (siehe "Akku-Kameras"); der Akku-Modus ist durch Unit-Tests abgedeckt, aber noch nicht über Tage an der Kamera beobachtet. Lautsprecher und RTSP/ONVIF sind ungeprüft; eine Akku-Kamera eignet sich nicht als Dauer-Mikrofon |
+| **TP-Link Tapo C410** (Akku, ohne Schwenk/Neigung) | ⚪ teilweise geprüft | Wach- und Schlafverhalten gemessen (siehe "Akku-Kameras"); der Akku-Modus ist durch Unit-Tests abgedeckt, aber noch nicht über Tage an der Kamera beobachtet. Lautsprecher nach Gehör geprüft (Testton aus dem Schlaf); RTSP/ONVIF sind ungeprüft; eine Akku-Kamera eignet sich nicht als Dauer-Mikrofon |
 | **Andere Tapo-Modelle** | ⚪ ungetestet | der Treiber `tapo` sollte mit Modellen funktionieren, die den Tapo-Stream bieten, aber das hat noch niemand geprüft |
 | **Andere ONVIF-/RTSP-Kameras** (Reolink, Hikvision, Dahua, Amcrest, …) | ⚪ ungetestet | der Treiber `onvif` ist implementiert und durch Unit-Tests abgedeckt, lief aber noch nicht an echten Kameras außer einer Tapo. Video und Schnappschüsse funktionieren sehr wahrscheinlich; **Lautsprecher (Backchannel) und PTZ hängen vom Modell ab** |
 
@@ -112,8 +112,10 @@ Getestet mit echter Hardware:
   Schwenkmodellen), ersatzweise über ONVIF. Die lokale API scheitert gelegentlich
   beim Verbindungsaufbau (`pake_share failed`); dann übernimmt ONVIF. Getestet:
   Schwenken rechts und zurück aus der Admin-UI bzw. API.
-* **C410** (Akku-Kamera): siehe "Akku-Kameras" unten. Lautsprecher und RTSP/ONVIF sind
-  weiterhin ungeprüft (nur Port 8800 und 443 antworten).
+* **C410** (Akku-Kamera): siehe "Akku-Kameras" unten. Der Lautsprecher funktioniert: ein
+  Testton aus der schlafenden Kamera war zu hören; JuStAI weckt sie und übergibt den Ton
+  nach etwa 6 s (go2rtc baut den Sprech-Stream selbst auf), danach schläft sie nach etwa
+  30 s wieder ein. RTSP/ONVIF sind weiterhin ungeprüft (nur Port 8800 und 443 antworten).
 
 #### Akku-Kameras (`power_mode`)
 

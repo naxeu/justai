@@ -39,7 +39,7 @@ memory by the core (`PATCH /api/streams`); they never end up in `go2rtc.yaml`
 | Camera | Status | What was verified |
 | --- | --- | --- |
 | **TP-Link Tapo C200** (pan/tilt, mains powered) | ✅ tested on real hardware | video, snapshots, microphone and speaker (two-way audio), wakeword → answer through the camera speaker, echo calibration, pan/tilt, privacy mode |
-| **TP-Link Tapo C410** (battery, no pan/tilt) | ⚪ partly verified | wake and sleep behaviour measured (see "Battery cameras"); the battery mode is covered by unit tests but not yet observed over days on the camera. Speaker and RTSP/ONVIF are unchecked; a battery camera is not suitable as a permanent microphone |
+| **TP-Link Tapo C410** (battery, no pan/tilt) | ⚪ partly verified | wake and sleep behaviour measured (see "Battery cameras"); the battery mode is covered by unit tests but not yet observed over days on the camera. Speaker verified by ear (test tone from the sleeping camera); RTSP/ONVIF are unchecked; a battery camera is not suitable as a permanent microphone |
 | **Other Tapo models** | ⚪ untested | the `tapo` driver should work with models that offer the Tapo stream, but nobody has checked yet |
 | **Other ONVIF / RTSP cameras** (Reolink, Hikvision, Dahua, Amcrest, …) | ⚪ untested | the `onvif` driver is implemented and covered by unit tests, but has not been run against real cameras other than a Tapo. Video and snapshots will most likely work; **speaker (backchannel) and PTZ depend on the model** |
 
@@ -105,8 +105,10 @@ Tested with real hardware:
   Tested: pan right and back from the admin UI and the API.
 * **Privacy mode of the C200**: on and off by voice ("switch off the camera in the
   office"), state checked directly on the camera. Needs the cloud password.
-* **C410** (battery camera): see "Battery cameras" below. Its speaker and RTSP/ONVIF are
-  still unchecked (only ports 8800 and 443 answer).
+* **C410** (battery camera): see "Battery cameras" below. The speaker works: a test tone
+  from the sleeping camera was heard; JuStAI wakes it and hands the tone over after about
+  6 s (go2rtc connects the talk stream itself), then it falls asleep again after about
+  30 s. RTSP/ONVIF are still unchecked (only ports 8800 and 443 answer).
 
 #### Battery cameras (`power_mode`)
 
