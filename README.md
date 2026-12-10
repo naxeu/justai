@@ -27,7 +27,9 @@ camera/microphone ──► go2rtc ──► audio engine (AEC, VAD, wakeword, a
 **What you can do with it:** "The next time you see me from tomorrow 9 am, remind me to
 take out the rubbish." · "Where are my car keys? Search the pool house." · "Where is
 Lucky?" · "Tell me when a car drives into the driveway." · "Switch off the camera in the
-bedroom." · "Build a plugin that tells me when electricity is cheaper than 20 cents."
+bedroom." · "Build a plugin that tells me when electricity is cheaper than 20 cents." ·
+Someone rings at the gate: the assistant tells you who is there and opens the gate after a
+spoken yes ([Home Assistant](docs/HOMEASSISTANT.md)).
 More: [docs/EXAMPLES.md](docs/EXAMPLES.md).
 
 ## Installation
@@ -92,7 +94,8 @@ LLM (e.g. Ollama through the *OpenAI-compatible* plugin) assigned to the roles u
 | Development | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | **Build it further yourself (vibe coding)** | [docs/VIBE_CODING.md](docs/VIBE_CODING.md) |
 | Plugins & SDK, self-developed plugins | [docs/PLUGINS.md](docs/PLUGINS.md) |
-| Devices (Tapo, ONVIF, RTSP, simulated), voice control | [docs/DEVICES.md](docs/DEVICES.md) |
+| Devices (Tapo, ONVIF, RTSP, simulated, battery cameras), voice control | [docs/DEVICES.md](docs/DEVICES.md) |
+| Home Assistant: devices, doorbell and gate | [docs/HOMEASSISTANT.md](docs/HOMEASSISTANT.md) |
 | Rooms & endpoints, output router | [docs/ROOMS.md](docs/ROOMS.md) |
 | Audio: AEC, VAD, wakeword, arbitration, duplex | [docs/AUDIO.md](docs/AUDIO.md) |
 | AI providers, roles, fallbacks, privacy, languages | [docs/AI.md](docs/AI.md) |

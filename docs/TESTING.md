@@ -2,21 +2,26 @@
 
 *[Deutsch](de/TESTING.md) · English*
 
-As of: 2026-10-20. This document clearly separates **tested automatically**, **checked
+As of: 2026-12-10. This document clearly separates **tested automatically**, **checked
 live against the running Docker instance**, **checked with real hardware** and **not
 tested**.
+
+On 2026-12-10 the unit tests, the plugin tests, mypy and ruff were run again. All other
+suites (audio, database, end-to-end, frontend) and the acceptance criteria below are from
+the last full run (2026-10-20) and were not repeated since; the newer live checks are listed
+under "Further live checks (2026-12-09/10)".
 
 ## Test suites
 
 | Suite | Location | Needs | Result |
 | --- | --- | --- | --- |
-| Unit | `backend/tests/unit` | nothing | 142 passed |
+| Unit | `backend/tests/unit` | nothing | 165 passed |
 | Audio with real models | `backend/tests/audio` | models (`JUSTAI_TEST_MODELS_DIR`) | 9 passed; `test_speaker.py` fails in about 1 of 4 runs (Piper synthesis is random, the other voice then scores 0.49 instead of < 0.45) |
 | Database | `backend/tests/db` | PostgreSQL + pgvector (`JUSTAI_TEST_DATABASE_URL`) | 3 passed |
 | End-to-end | `backend/tests/e2e` | running instance (`JUSTAI_E2E_URL`, `JUSTAI_E2E_PASSWORD`), Gemini | 14 tests: 13 passed in the last full run, the new web search test (realtime) passed on its own (see note) |
-| Example plugin | `plugins/example-weather/tests` | nothing | 6 passed |
+| Plugins | `plugins/homeassistant/tests`, `plugins/tapo/tests`, `plugins/example-weather/tests` | nothing | 28 + 12 + 6 passed (each plugin is run separately) |
 | Frontend | `frontend` | Node | `tsc` and ESLint without errors; a missing translation fails `tsc` |
-| Static analysis | whole repo | – | ruff without errors, mypy `--strict` without errors (backend, SDK, sandbox) |
+| Static analysis | whole repo | – | ruff without errors, mypy `--strict` without errors (159 files: backend, SDK, sandbox) |
 
 ```bash
 uv run pytest backend/tests/unit
@@ -24,7 +29,7 @@ uv run python scripts/fetch_models.py .models
 JUSTAI_TEST_MODELS_DIR=$PWD/.models uv run pytest backend/tests/audio
 JUSTAI_TEST_DATABASE_URL=postgresql+asyncpg://justai:pw@127.0.0.1:55432/justai_test uv run pytest backend/tests/db
 JUSTAI_E2E_URL=http://localhost:8080 JUSTAI_E2E_PASSWORD=… uv run pytest backend/tests/e2e
-uv run pytest plugins/example-weather/tests     # run separately (own pytest configuration)
+for p in example-weather homeassistant tapo; do uv run pytest plugins/$p/tests; done   # run each plugin separately (own pytest configuration)
 cd frontend && npm run typecheck && npm run lint
 ```
 
@@ -41,7 +46,15 @@ A test database can be started e.g. with
   filling in missing types, `at` fires once), PTZ control, static check of generated code,
   plugin generation prompts, `FakePluginContext` (jobs, events, HTTP routes), required
   plugin settings, voice control tools (privacy mode, listening pause with resume),
-  login throttling, discovery merging.
+  login throttling, discovery merging, battery cameras (`low_power`: woken before a snapshot,
+  no permanent video or microphone stream, probe info kept), delivery of
+  `assistant.invoke` (ongoing conversation wins, never to guest endpoints), rights at guest
+  endpoints (a recognised resident does not gain device control; an automation session does
+  not lend the owner's identity).
+* **Plugins**: Home Assistant against a simulated HA (labels, HA's exposure rules, hidden
+  dangerous services, spoken confirmation for locks and doors, ring flow with image text
+  treated as data, visitor mode, one intercom with gate and pedestrian door) and the Tapo
+  driver (power modes, no connection for the health check of a battery camera, wake-up).
 * **Audio**: talking to itself with real models in a simulated room
   ([AUDIO.md](AUDIO.md#tested)).
 * **DB**: permanent forgetting in memory ([MEMORY.md](MEMORY.md)).
@@ -73,7 +86,7 @@ Legend: ✅ shown · 🟡 partially (what is missing is stated) · ⏳ open.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Device discovery | ✅ | The network search finds the **Tapo C200** in 6 s, suggests the Tapo driver with model "C200" and recognises it as already added. Once set up it shows the measured capabilities (video, audio in/out, snapshot, PTZ and privacy mode with the cloud password). The C410 (battery) was mostly asleep. |
+| 1 | Device discovery | ✅ | The network search finds the **Tapo C200** in 6 s, suggests the Tapo driver with model "C200" and recognises it as already added. Once set up it shows the measured capabilities (video, audio in/out, snapshot, PTZ and privacy mode with the cloud password). The C410 (battery) was mostly asleep at the time; its wake behaviour was measured later (see "Further live checks (2026-12-09/10)"). |
 | 2 | Room assignment | ✅ | Real hardware: C200 (camera, microphone, speaker) as endpoint "Pool house camera" in the room pool house. E2E: combined devices per room. |
 | 3 | Voice conversation | ✅ | Real hardware: "Hey Jarvis" at the C200 → session → answer (Gemini Live) through the C200 speaker. E2E: pipeline mode with the answer in the same room. |
 | 4 | No echo loop | ✅ | Real hardware (C200): no self-triggering. Audio tests: the answer deliberately contains the wakeword → no wake, no echo passed through. E2E: no echo turns in the transcript. |
@@ -100,6 +113,22 @@ Legend: ✅ shown · 🟡 partially (what is missing is stated) · ⏳ open.
   mode on, checked directly on the camera with pytapo; "switch it on again" → off.
 * **Listening pause**: "stop listening here for one minute" → wakeword off at the
   endpoint, a one-time automation switched it on again after 60 s and ran exactly once.
+
+### Further live checks (2026-12-09/10)
+
+* **Home Assistant** ([HOMEASSISTANT.md](HOMEASSISTANT.md)), read-only against a real HA
+  installation: discovery, visibility, labels, ring log with photos. With the real
+  doorbell and gate: ring at the gate → the assistant announces it in the conversation with
+  an analysis of the camera image → "open the gate" → one confirmation question → "yes" →
+  the gate opens. **Not tested:** recognising a known face at the door, the pedestrian door,
+  visitor mode with an outdoor unit as `guest` endpoint. The rules for guest endpoints are
+  only covered by unit tests.
+* **Tapo C410 (battery camera)**, firmware 1.2.1 ([DEVICES.md](DEVICES.md)): a connection
+  to port 8800 wakes the sleeping camera within about a second, it stays awake for roughly 30 s
+  and a ping does not wake it. It also wakes by itself every few minutes for 3 to 6 s, which
+  is not a motion signal. Speaker: a test tone was heard; JuStAI wakes the camera and the
+  tone arrives after about 6 s. **Not tested:** the battery mode over several days on the
+  camera, RTSP/ONVIF (only ports 8800 and 443 answer).
 
 ### What only the user can do (open points)
 
@@ -173,3 +202,5 @@ speech and tuning over many variants.
 * Retention job
 * Load behaviour with many cameras
 * A self-developed plugin's event triggering a real automation end to end
+* Home Assistant: see "Further live checks (2026-12-09/10)" for what was not tried
+* Battery camera mode over several days (battery life)

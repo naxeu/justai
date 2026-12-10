@@ -29,8 +29,9 @@ Kamera/Mikrofon ──► go2rtc ──► Audio-Engine (AEC, VAD, Wakeword, Arb
 siehst, erinnere mich, dass ich den Müll rausbringen soll.“ · „Wo sind meine
 Autoschlüssel? Such mal im Poolhaus.“ · „Wo ist Lucky?“ · „Sag mir Bescheid, wenn
 ein Auto in die Einfahrt fährt.“ · „Zeig mir den Kurs von Apple.“ · „Schalte die Kamera im Schlafzimmer aus.“ · „Bau
-ein Plugin, das mir sagt, wenn der Strom unter 20 Cent kostet.“ Mehr:
-[BEISPIELE.md](BEISPIELE.md).
+ein Plugin, das mir sagt, wenn der Strom unter 20 Cent kostet.“ · Es klingelt am Tor:
+Der Assistent sagt, wer davor steht, und öffnet nach einem gesprochenen Ja das Tor
+([Home Assistant](HOMEASSISTANT.md)). Mehr: [BEISPIELE.md](BEISPIELE.md).
 
 ## Installation
 
@@ -95,7 +96,8 @@ Rollen sofort belegt; oder ein lokales LLM (z. B. Ollama über das Plugin
 | Entwicklung | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | **Selbst weiterentwickeln (Vibe Coding)** | [VIBE_CODING.md](VIBE_CODING.md) |
 | Plugins & SDK | [PLUGINS.md](PLUGINS.md) |
-| Geräte (Tapo, ONVIF, RTSP, simuliert) | [DEVICES.md](DEVICES.md) |
+| Geräte (Tapo, ONVIF, RTSP, simuliert, Akkukameras) | [DEVICES.md](DEVICES.md) |
+| Home Assistant: Geräte, Klingel und Tor | [HOMEASSISTANT.md](HOMEASSISTANT.md) |
 | Räume & Endpoints, Output Router | [ROOMS.md](ROOMS.md) |
 | Audio: AEC, VAD, Wakeword, Arbitrierung, Duplex | [AUDIO.md](AUDIO.md) |
 | KI-Provider, Rollen, Fallbacks, Datenschutz | [AI.md](AI.md) |
