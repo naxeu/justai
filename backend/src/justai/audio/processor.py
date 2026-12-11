@@ -30,6 +30,12 @@ from justai.audio.dsp import FRAME_10MS, SR, Framer, apply_gain, dbfs
 from justai.audio.echo import DelayEstimator, EchoCanceller, PlaybackTracker, ReferenceBuffer
 from justai.audio.vad import SileroVad
 from justai.endpoints.service import AudioConfig, DuplexMode, WakewordConfig
+from justai.logging import get_logger
+
+log = get_logger(__name__)
+
+WAKE_REFRACTORY_S = 1.5  # no second wakeword right after one
+WAKE_VAD_WINDOW_FRAMES = 150  # 1.5 s of 10 ms frames: where speech must have been heard for a wake
 
 
 class GateReason(StrEnum):
@@ -85,6 +91,9 @@ class ProcessorStats:
     frames: int = 0
     gated_frames: int = 0
     suppressed_wakes: int = 0
+    # Wake candidates above the threshold that were dropped because the VAD heard no speech
+    # (noise the model took for the wake phrase); counted once per refractory period.
+    no_speech_wakes: int = 0
     # Speech-like frames dropped by the half-duplex echo gate. On cameras that mute their
     # microphone while speaking (C200) this is mostly the user talking too early.
     gated_speech_frames: int = 0
@@ -126,6 +135,8 @@ class EndpointAudioProcessor:
         self._coupling_hist: deque[float] = deque(maxlen=300)
         self._coupling_db: float | None = None
         self._last_wake_t = 0.0
+        self._last_no_speech_t = 0.0
+        self._wake_vad: deque[float] = deque(maxlen=WAKE_VAD_WINDOW_FRAMES)  # VAD of the last 1.5 s
         self._delay = DelayEstimator(max_delay_s=3.5)
         self._raw_hist: deque[tuple[float, Int16Array]] = deque(maxlen=200)  # 2 s raw
         self._proc_hist: deque[Int16Array] = deque(maxlen=160)  # 1.6 s processed (wake phrase)
@@ -224,6 +235,7 @@ class EndpointAudioProcessor:
         st.level_db = 0.7 * st.level_db + 0.3 * level
         vad = self._vad.process(processed)
         st.vad = vad
+        self._wake_vad.append(vad)
         if not echo_window and vad < 0.2:
             st.noise_floor_db = 0.995 * st.noise_floor_db + 0.005 * level
             self._raw_noise_db = 0.995 * self._raw_noise_db + 0.005 * raw_db
@@ -328,6 +340,11 @@ class EndpointAudioProcessor:
             self.stats.duplex_reason = f"echo cancellation measured at {erle:.0f} dB"
             self.stats.effective_duplex = "full"
 
+    def _vad_trace(self) -> list[float]:
+        """Highest VAD probability per 250 ms of the last 1.5 s (oldest first), for the log."""
+        v = list(self._wake_vad)
+        return [round(float(max(v[i:i + 25], default=0.0)), 2) for i in range(0, len(v), 25)]
+
     def _run_wakeword(self, t: float, pcm: Int16Array, level: float, vad: float,
                       echo_window: bool, out: ProcessorOutput) -> None:
         if self.detector is None or not self.wakeword.enabled:
@@ -338,7 +355,7 @@ class EndpointAudioProcessor:
             self.stats.wake_score = best.score if best else 0.0
             if best is None or best.score < self.wakeword.threshold:
                 continue
-            if t - self._last_wake_t < 1.5:  # refractory period
+            if t - self._last_wake_t < WAKE_REFRACTORY_S:
                 continue
             if echo_window and (self._duplex_mode == DuplexMode.HALF
                                 or best.score < self.wakeword.threshold_during_playback):
@@ -346,6 +363,19 @@ class EndpointAudioProcessor:
                 continue
             if self.muted:
                 continue
+            vad_max = max(self._wake_vad, default=0.0)
+            if self.wakeword.min_speech_vad > 0 and vad_max < self.wakeword.min_speech_vad:
+                # The model fired on something that is not speech (e.g. a click in a silent
+                # room). Does not start the refractory period: a real phrase right after counts.
+                if t - self._last_no_speech_t >= WAKE_REFRACTORY_S:
+                    self.stats.no_speech_wakes += 1
+                    log.info("wake phrase dropped: no speech", endpoint=self.endpoint_id,
+                             score=round(best.score, 3), vad_max=round(vad_max, 2),
+                             min_speech_vad=self.wakeword.min_speech_vad, vad_trace=self._vad_trace())
+                self._last_no_speech_t = t
+                continue
+            log.info("wake phrase accepted", endpoint=self.endpoint_id, score=round(best.score, 3),
+                     vad_max=round(vad_max, 2), vad_trace=self._vad_trace())
             self._last_wake_t = t
             # Loudness of the wake phrase itself (not of the frame at detection time,
             # which often falls into the pause after the word): best indicator of which

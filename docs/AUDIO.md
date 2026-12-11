@@ -169,6 +169,19 @@ English and work just as well when the rest of the conversation is German or Ita
 them a threshold of 0.5 is a good start. If you mix models in one endpoint, the threshold
 applies to all of them.
 
+**Speech check** (`min_speech_vad`, default 0.3): a wake phrase only counts if the VAD heard
+speech in the 1.5 s before the detection (highest VAD probability in that window). The model
+alone cannot tell a wake phrase from some noises: on a near-silent microphone (Tapo C200,
+about -72 dBFS) small noises without any speech made `hey_justi` fire with scores of
+0.80-0.99 several times an hour, starting conversations nobody began - raising the threshold
+removes real calls about as fast as false ones. A rejected candidate does not start the
+refractory period and is counted in *Audio → Wake phrases dropped without speech*; every
+decision is logged with the score and the VAD per 250 ms (`wake phrase accepted` /
+`wake phrase dropped: no speech`). Measured on the C200: noises reached a VAD of at most 0.23,
+real calls 0.5-0.7 (synthetic Piper voices reach 0.9+, so do not tune with them), which is why
+the default is 0.3. If real calls get lost, lower the value (*Rooms → edit endpoint →
+Wakeword*); 0 switches the check off.
+
 **Own wakewords** (e.g. "Hey Justi"): train an openWakeWord model (guide and scripts:
 [tools/wakeword](../tools/wakeword/README.md), CPU only, no Colab needed), then install the `.onnx` file
 in the same tab with *Upload own wakeword*. The file name becomes the ID
@@ -235,6 +248,9 @@ openWakeWord, Piper voice: with and without a pause), E2E
 * `backend/tests/unit/test_echo_blocks.py`, `test_wake_arbitration.py`,
   `test_calibration.py`: building blocks (reference buffer, GCC-PHAT, tracker,
   arbitration incl. late duplicates, onset calibration).
+* `backend/tests/unit/test_wake_speech_gate.py`: speech check (model fires on noise → dropped
+  and counted once per refractory period; speech just before → accepted; speech older than
+  1.5 s does not count; dropped noise does not use up the refractory period; `0` = off).
 * `backend/tests/audio/test_self_speech.py` (real models: Piper, openWakeWord, Silero):
   the assistant deliberately says "Hey Jarvis" in its answer; the output comes back
   through a simulated room (network delay, reverb, noise, optionally Tapo-like ducking).

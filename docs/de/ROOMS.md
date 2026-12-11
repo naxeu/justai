@@ -39,6 +39,7 @@ wakeword:
   models: [hey_justi]
   threshold: 0.8
   threshold_during_playback: 0.85   # nur Full Duplex
+  min_speech_vad: 0.3     # Wakeword zählt nur, wenn das VAD kurz davor Sprache hörte; 0 = aus
 audio:
   duplex: auto            # auto | half | full
   aec: true

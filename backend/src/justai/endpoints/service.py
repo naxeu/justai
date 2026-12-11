@@ -44,6 +44,11 @@ class WakewordConfig(BaseModel):
     threshold: float = Field(0.8, ge=0.05, le=0.99)
     # Score needed while the assistant itself is speaking (full duplex only).
     threshold_during_playback: float = Field(0.85, ge=0.05, le=0.999)
+    # A wake phrase only counts if the VAD heard speech in the 1.5 s before the detection
+    # (highest VAD probability in that window). Near-silent microphones (Tapo C200, about
+    # -72 dBFS) let the model fire on noises with scores of 0.8-0.99 while no one speaks.
+    # 0 switches the check off.
+    min_speech_vad: float = Field(0.3, ge=0.0, le=0.95)
 
 
 class AudioConfig(BaseModel):

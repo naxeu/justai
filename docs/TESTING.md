@@ -15,7 +15,7 @@ under "Further live checks (2026-12-09/10)".
 
 | Suite | Location | Needs | Result |
 | --- | --- | --- | --- |
-| Unit | `backend/tests/unit` | nothing | 165 passed |
+| Unit | `backend/tests/unit` | nothing | 170 passed |
 | Audio with real models | `backend/tests/audio` | models (`JUSTAI_TEST_MODELS_DIR`) | 9 passed; `test_speaker.py` fails in about 1 of 4 runs (Piper synthesis is random, the other voice then scores 0.49 instead of < 0.45) |
 | Database | `backend/tests/db` | PostgreSQL + pgvector (`JUSTAI_TEST_DATABASE_URL`) | 3 passed |
 | End-to-end | `backend/tests/e2e` | running instance (`JUSTAI_E2E_URL`, `JUSTAI_E2E_PASSWORD`), Gemini | 14 tests: 13 passed in the last full run, the new web search test (realtime) passed on its own (see note) |

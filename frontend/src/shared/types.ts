@@ -85,6 +85,7 @@ export interface EndpointConfig {
     models: string[];
     threshold: number;
     threshold_during_playback: number;
+    min_speech_vad: number;
   };
   audio: {
     duplex: "auto" | "full" | "half";
@@ -141,6 +142,7 @@ export interface EndpointRuntime {
   frames: number;
   gated_frames: number;
   suppressed_wakes: number;
+  no_speech_wakes: number;
   processing_ms: number;
   latency_s: number;
   mic: string | null;

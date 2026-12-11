@@ -69,6 +69,7 @@ const DEFAULT_CONFIG: EndpointConfig = {
     models: ["hey_justi"],
     threshold: 0.8,
     threshold_during_playback: 0.85,
+    min_speech_vad: 0.3,
   },
   audio: {
     duplex: "auto",
@@ -363,6 +364,18 @@ function EndpointModal({
                   onChange={(v) =>
                     upd("wakeword", { threshold_during_playback: Number(v) })
                   }
+                />
+              </Group>
+              <Group grow>
+                <NumberInput
+                  label={t("ep.minSpeechVad")}
+                  description={t("ep.minSpeechVadHint")}
+                  step={0.05}
+                  min={0}
+                  max={0.95}
+                  decimalScale={2}
+                  value={config.wakeword.min_speech_vad}
+                  onChange={(v) => upd("wakeword", { min_speech_vad: Number(v) })}
                 />
               </Group>
               <Group grow>

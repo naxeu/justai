@@ -185,6 +185,10 @@ function EndpointCard({
                 </Table.Td>
               </Table.Tr>
               <Table.Tr>
+                <Table.Td>{t("audio.noSpeechWakes")}</Table.Td>
+                <Table.Td>{r.no_speech_wakes}</Table.Td>
+              </Table.Tr>
+              <Table.Tr>
                 <Table.Td>{t("audio.processing")}</Table.Td>
                 <Table.Td>
                   {t("audio.perBlock", { ms: r.processing_ms.toFixed(2) })}

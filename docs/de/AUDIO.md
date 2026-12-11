@@ -171,6 +171,20 @@ wenn es nicht reagiert). Die anderen sind auf Englisch trainiert und funktionier
 gut, wenn der Rest des Gesprächs Deutsch oder Italienisch ist; für sie ist 0,5 ein guter
 Start. Mischt man Modelle in einem Endpoint, gilt die Schwelle für alle.
 
+**Sprachprüfung** (`min_speech_vad`, Standard 0,3): Ein Wakeword zählt nur, wenn das VAD in
+den 1,5 s vor der Erkennung Sprache gehört hat (höchste VAD-Wahrscheinlichkeit in diesem
+Fenster). Das Modell allein kann manche Geräusche nicht von einem Wakeword unterscheiden: An
+einem fast stillen Mikrofon (Tapo C200, etwa -72 dBFS) ließen kleine Geräusche ohne jede
+Sprache `hey_justi` mehrmals pro Stunde mit Scores von 0,80-0,99 auslösen und Gespräche
+starten, die niemand begonnen hat. Eine höhere Schwelle entfernt echte Aufrufe fast so
+schnell wie falsche. Ein verworfener Kandidat startet die Refraktärzeit nicht und wird unter
+*Audio → Wakewords ohne Sprache verworfen* gezählt; jede Entscheidung steht mit Score und VAD
+pro 250 ms im Log (`wake phrase accepted` / `wake phrase dropped: no speech`). An der C200
+gemessen: Geräusche erreichten höchstens VAD 0,23, echte Aufrufe 0,5-0,7 (synthetische
+Piper-Stimmen erreichen 0,9+, daher nicht damit abstimmen); deshalb der Standard 0,3. Gehen
+echte Aufrufe verloren, den Wert senken (*Räume → Endpoint bearbeiten → Wakeword*); 0
+schaltet die Prüfung aus.
+
 **Eigene Wakewords** (z. B. „Hey Justi“): Ein openWakeWord-Modell trainieren (Anleitung und
 Skripte: [tools/wakeword](../../tools/wakeword/README.de.md), nur CPU, kein Colab nötig), dann die `.onnx`-Datei im selben Tab mit *Eigenes Wakeword
 hochladen* installieren. Der Dateiname wird zur ID (`hey_justi.onnx` → `hey_justi`).
@@ -242,6 +256,10 @@ Realtime-Modus (vorher fehlgeschlagen: die Frage ging verloren).
 * `backend/tests/unit/test_echo_blocks.py`, `test_wake_arbitration.py`,
   `test_calibration.py`: Bausteine (Referenzpuffer, GCC-PHAT, Tracker,
   Arbitrierung inkl. später Duplikate, Onset-Kalibrierung).
+* `backend/tests/unit/test_wake_speech_gate.py`: Sprachprüfung (Modell feuert auf Geräusch →
+  verworfen und einmal pro Refraktärzeit gezählt; Sprache kurz davor → angenommen; Sprache,
+  die älter als 1,5 s ist, zählt nicht; verworfenes Geräusch verbraucht die Refraktärzeit
+  nicht; `0` = aus).
 * `backend/tests/audio/test_self_speech.py` (echte Modelle: Piper, openWakeWord,
   Silero): Der Assistent sagt absichtlich „Hey Jarvis“ in seiner Antwort; die
   Ausgabe kommt über einen simulierten Raum (Netzwerkverzögerung, Hall, Rauschen,
