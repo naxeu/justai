@@ -2,6 +2,8 @@
 
 *Deutsch · [English](../../README.md)*
 
+<a href="https://www.uneed.best/tool/justai"><img src="https://www.uneed.best/POTD1.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
+
 JuStAI macht aus gewöhnlichen Kameras, Mikrofonen, Lautsprechern und Bildschirmen
 einen gemeinsamen, lokal betriebenen KI-Assistenten. Räume und *Interaction
 Endpoints* bestimmen, wo zugehört und wo geantwortet wird; ein deterministischer
