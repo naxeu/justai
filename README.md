@@ -2,6 +2,8 @@
 
 *[Deutsch](docs/de/README.md) · English*
 
+<a href="https://www.uneed.best/tool/justai"><img src="https://www.uneed.best/POTD1.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
+
 JuStAI turns ordinary cameras, microphones, speakers and screens into one shared,
 locally run AI assistant. Rooms and *interaction endpoints* decide where it listens and
 where it answers; a deterministic output router keeps answers in the room of the request.
