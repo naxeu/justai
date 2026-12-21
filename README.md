@@ -2,7 +2,8 @@
 
 *[Deutsch](docs/de/README.md) · English*
 
-<a href="https://www.uneed.best/tool/justai"><img src="https://www.uneed.best/POTD1.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
+<a href="https://www.uneed.best/tool/justai"><img src="docs/img/badges/uneed-product-of-the-week.png" alt="JuStAI – Uneed Product of the Week 1st" width="200"></a>
+<a href="https://www.uneed.best/tool/justai"><img src="docs/img/badges/uneed-product-of-the-day.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
 
 JuStAI turns ordinary cameras, microphones, speakers and screens into one shared,
 locally run AI assistant. Rooms and *interaction endpoints* decide where it listens and
