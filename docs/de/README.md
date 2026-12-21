@@ -2,7 +2,8 @@
 
 *Deutsch · [English](../../README.md)*
 
-<a href="https://www.uneed.best/tool/justai"><img src="https://www.uneed.best/POTD1.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
+<a href="https://www.uneed.best/tool/justai"><img src="../img/badges/uneed-product-of-the-week.png" alt="JuStAI – Uneed Product of the Week 1st" width="200"></a>
+<a href="https://www.uneed.best/tool/justai"><img src="../img/badges/uneed-product-of-the-day.png" alt="JuStAI – Uneed Daily Winner 1st" width="200"></a>
 
 JuStAI macht aus gewöhnlichen Kameras, Mikrofonen, Lautsprechern und Bildschirmen
 einen gemeinsamen, lokal betriebenen KI-Assistenten. Räume und *Interaction
